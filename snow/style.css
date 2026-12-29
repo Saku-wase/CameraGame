@@ -43,3 +43,5 @@ body.t #bl{bottom:auto;top:84px}body.t #spd b{font-size:52px}body.t #flow i{widt
 @media (max-height:520px){body.t #map{right:auto;left:50%;top:8px;transform:rotate(-90deg) translate(-100%,0);transform-origin:0 0;display:none}#rs{font-size:15vh}h2{font-size:22px}#rl{grid-template-columns:repeat(4,auto);font-size:13px}.scr{overflow:auto;justify-content:safe flex-end}}
 #go:focus:not(:focus-visible){outline:0}
 #result{background:linear-gradient(75deg,rgba(10,22,40,.82),rgba(10,22,40,.5) 38%,rgba(10,22,40,0) 66%)}
+@media (max-width:700px) and (orientation:portrait){#result{background:linear-gradient(0deg,rgba(10,22,40,.88),rgba(10,22,40,.62) 55%,rgba(10,22,40,.1))}}
+#cr{margin:0;font-size:12px;line-height:1.7;text-align:center;opacity:.8}

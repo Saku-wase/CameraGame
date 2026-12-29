@@ -6,6 +6,7 @@
 |---|---|---|
 | リズムポーズ | `index.html` | カメラに映ってビートに合わせてポーズ |
 | スマホラケット・テニス | `tennis.html`（PC）＋ `racket.html`（スマホ）／`ios/`（iPhoneアプリ版） | スマホをラケットにしてCPUとテニス |
+| FIRST LIGHT（スキー＆スノーボード） | `snow/index.html` | 夜明けの雪山を頂上から麓まで滑り降りる |
 
 ## スマホラケット・テニスの遊び方
 
@@ -37,3 +38,27 @@
 - iPhone は https でないとモーションセンサーが使えません
 - ヒット時、Android は振動、iPhone のブラウザは音で知らせます
 - iPhone で振動させたい場合は、iPhoneアプリ版（`ios/` フォルダ。手順は [ios/README.md](ios/README.md)）を使ってください
+
+## FIRST LIGHT（スキー＆スノーボード）の遊び方
+
+`snow/index.html` を開き、スキーかスノーボードを選んで「滑り出す」を押します。オープンボウル、森、クレバスの谷、氷河の洞窟、湖の水面滑走、大ジャンプ、ゴール前の観客席まで、約3.4kmの1コースです。WebGL2に対応したブラウザで動きます。
+
+| 操作 | キーボード | ゲームパッド | スマホ |
+|---|---|---|---|
+| ターン／空中でスピン | ← →（A D） | 左スティック | 左半分をなぞる |
+| 加速・ブレーキ／空中で宙返り | ↑ ↓（W S） | 左スティック上下 | 加速・ブレーキ |
+| ジャンプ（溜めて離す） | Space | A | ジャンプ |
+| グラブ | X（Z C） | X / B | グラブ |
+| ブースト | Shift | RB / RT | ブースト |
+| 一時停止／最初から | Esc（P）／R | - | 右上のボタン |
+
+- 旗の間を抜ける、深く曲がる、木のそばをかすめる、技を決めるとゲージがたまり、ブーストが使えます
+- 技を続けると得点の倍率が上がります。同じ技の繰り返しは得点が下がります
+- 重いときは「設定」→「画質」を下げてください（「自動」では描画の速さに合わせて下がります）
+- 手元で動かすときは、このフォルダで `python3 -m http.server` を実行して `http://localhost:8000/snow/` を開きます（ファイルを直接開くと動きません）
+
+### 素材とライブラリ
+- 人物: [Skiing Lady](https://sketchfab.com/3d-models/none-52aabb1e0773487b93a6e56d0f0b875b)（lancehuang526、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を改変（配色、骨組み、道具を作り直し）
+- 岩・雪・枝の素材: [Poly Haven](https://polyhaven.com/)（CC0）を加工
+- [three.js](https://threejs.org/)（MIT）、[Jolt Physics / JoltPhysics.js](https://github.com/jrouwe/JoltPhysics.js)（MIT）
+- 地形、木、洞窟、山小屋、板、音は `snow/tools/` のスクリプトとプログラムで生成しています
