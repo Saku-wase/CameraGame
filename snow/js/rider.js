@@ -76,9 +76,11 @@ export class Rider {
     const s = this.s, J = this.J, k = r => 1 - Math.exp(-r * dt), brd = this.mode === 'board'; s.lean += (st.lean - s.lean) * k(14); s.air += ((st.air ? 1 : 0) - s.air) * k(st.air ? 7 : 16); s.tuck += (st.tuck - s.tuck) * k(6); s.grab += (st.grab - s.grab) * k(9); s.brake += (st.brake - s.brake) * k(8); s.twist += (st.steer - s.twist) * k(6);
     // 後ろ向き滑走: w=度合い、sh=のぞき込む肩(+1 左 / -1 右)。曲がる側の肩から行き先を見る
     s.sw += ((st.sw || 0) - s.sw) * k(11); if (Math.abs(st.side || 0) > .35) s.side = Math.sign(st.side); s.sh += (s.side - s.sh) * k(5); const w = s.sw, sh = s.sh;
+    // レール: 体が横を向いても、頭と肩は進む先へ残す
+    s.rl = (s.rl || 0) + ((st.rail || 0) - (s.rl || 0)) * k(9); { const c = brd ? (w > .5 ? 1.3 : -1.2) : 0, tg = st.rail ? st.slide || 0 : 0; let l = tg; if (brd) { const base = -2.85 * w; l = clamp(base + tg, c - 1.7, c + 1.7) - base; } s.sl = (s.sl || 0) + (l - (s.sl || 0)) * k(12); }
     // 膝のばね(着地とギャップを吸収)
     const toe = brd ? clamp(-s.lean, 0, 1) : 0, heel = brd ? clamp(s.lean, 0, 1) : 0;
-    const tgt = (brd ? .37 + .06 * heel - .05 * toe : .29) + .30 * st.charge + .16 * Math.abs(s.lean) + .34 * s.tuck + .10 * s.brake + .17 * w * (1 - s.tuck) + s.air * (.12 + .26 * s.grab); s.cv += ((tgt - s.crouch) * 130 - s.cv * 15) * dt + st.bump * 1.0; s.crouch = clamp(s.crouch + s.cv * dt, .02, .62);
+    const tgt = (brd ? .37 + .06 * heel - .05 * toe : .29) + .30 * st.charge + .16 * Math.abs(s.lean) + .34 * s.tuck + .10 * s.brake + .17 * w * (1 - s.tuck) + s.air * (.12 + .26 * s.grab) + .06 * s.rl; s.cv += ((tgt - s.crouch) * 130 - s.cv * 15) * dt + st.bump * 1.0; s.crouch = clamp(s.crouch + s.cv * dt, .02, .62);
     const t = st.time, ch = Math.min(1, st.speed / 30) * (1 - s.air), jit = ((Math.sin(t * 37) * .6 + Math.sin(t * 61.3) * .4) * .006 + (Math.sin(t * 8.3) * .6 + Math.sin(t * 13.1 + 1) * .4) * .022) * ch, lean = s.lean * (1 - s.air * .75), H = .90 - s.crouch * .72 + jit; const S = Math.sin(lean), Co = Math.cos(lean);
     const yaw = brd ? -Math.PI / 2 + .10 : 0; // 体の向き(ボードは横乗り、左足前)
     const root = new Q().setFromAxisAngle(Y, yaw + (brd ? .14 * s.twist - .20 * w : -s.twist * .10 + .20 * w * sh)); const fw = v(0, 0, 1).applyQuaternion(root);
@@ -86,9 +88,9 @@ export class Rider {
     const pel = v(S * H * .95, Co * H + .055, 0); if (brd) { pel.x += .01 + .10 * s.crouch + .07 * heel - .09 * toe; pel.z += (.0 + .04 * s.tuck - .08 * s.brake) * (1 - 2 * w); } else pel.z += -.10 - s.crouch * .30 + .06 * s.tuck - .02 * w;
     const roll = -lean * (brd ? .62 + .30 * toe : .42), pitch = brd ? .20 + s.crouch * .50 + s.tuck * .34 + .10 * heel - .36 * toe + .40 * s.grab * s.air : .50 + s.crouch * .55 + s.tuck * (.72 - .30 * w) + s.brake * -.12 + .10 * s.air - .16 * w;
     const pq = new Q().setFromAxisAngle(Z, roll * 1.1).multiply(root).multiply(new Q().setFromAxisAngle(X, pitch * .45)); // 骨盤
-    const up = new Q().setFromAxisAngle(Z, roll * (brd ? .60 + .38 * toe : .55)).multiply(root).multiply(new Q().setFromAxisAngle(Y, brd ? .26 - .52 * w + s.twist * .22 : .62 * w * sh - s.twist * .16 * (1 - w) + Math.sin(t * 1.7) * .015)).multiply(new Q().setFromAxisAngle(X, pitch));
+    const up = new Q().setFromAxisAngle(Z, roll * (brd ? .60 + .38 * toe : .55)).multiply(root).multiply(new Q().setFromAxisAngle(Y, brd ? .26 - .52 * w + s.twist * .22 : .62 * w * sh - s.twist * .16 * (1 - w) + s.sl * .55 + Math.sin(t * 1.7) * .015)).multiply(new Q().setFromAxisAngle(X, pitch));
     const ch_ = ['spine', 'spine1', 'spine2', 'spine3', 'neck']; this.set('spine', pel, pq); for (let i = 1; i < 5; i++) { const a = ch_[i - 1], b = ch_[i], q = pq.clone().slerp(up, i / 3.2 > 1 ? 1 : i / 3.2); this.set(b, J[b].clone().sub(J[a]).applyQuaternion(this.R[a]).add(this.P[a]), q); }
-    const look = new Q().setFromAxisAngle(Z, roll * .25).multiply(new Q().setFromAxisAngle(Y, (brd ? -2.85 * w : 1.95 * w * sh) + s.twist * .22 * (1 - w) + (st.look || 0))).multiply(new Q().setFromAxisAngle(X, .10 - s.tuck * .10));
+    const look = new Q().setFromAxisAngle(Z, roll * .25).multiply(new Q().setFromAxisAngle(Y, (brd ? -2.85 * w : 1.95 * w * sh) + s.twist * .22 * (1 - w) + (st.look || 0) + s.sl * (1 - .0))).multiply(new Q()).multiply(new Q().setFromAxisAngle(X, .10 - s.tuck * .10));
     this.R.neck.slerp(look, .45 + .10 * w); this.set('head', J.head.clone().sub(J.neck).applyQuaternion(this.R.neck).add(this.P.neck), look);
     // 足: 板の位置
     const sep = .155 + .05 * s.brake + .085 * w, edge = lean * .95, ft = {}, fq = {}; this.gm = {}; const lift = s.air * (.05 + (brd ? .30 : .22) * s.grab);
