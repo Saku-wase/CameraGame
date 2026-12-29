@@ -46,3 +46,4 @@ body.t #bl{bottom:auto;top:84px}body.t #spd b{font-size:52px}body.t #flow i{widt
 @media (max-width:700px) and (orientation:portrait){#result{background:linear-gradient(0deg,rgba(10,22,40,.88),rgba(10,22,40,.62) 55%,rgba(10,22,40,.1))}}
 #cr{margin:0;font-size:12px;line-height:1.7;text-align:center;opacity:.8}
 #stat{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);margin:0;padding:6px 10px;background:rgba(14,28,46,.75);font:12px/1.5 monospace;z-index:8;pointer-events:none}
+#title #keys{max-width:52vw}

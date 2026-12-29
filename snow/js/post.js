@@ -28,7 +28,7 @@ export class Post {
      void main(){float z=texture2D(tD,vUv).r;vec3 P=wp(vUv,z);vec3 v=P-uCam;float L=length(v);vec3 c;
       if(z>=1.){vec3 d=v/L;c=skyFull(d);float s=dot(d,uSunDir);c+=uSunCol*(smoothstep(.99990,.99999,s)*26.+pow(sat(s),2600.)*1.6);c=aerial(c,uCam+d*(d.y>0.?min(9000.,300./max(d.y,.02)):14000.));}
       else{c=texture2D(tC,vUv).rgb;float ao=up(tAO,vUv,L).r;float lu=dot(c,vec3(.3,.6,.1));c*=mix(vec3(ao),vec3(1.),.35*sat(lu*.5))*1.;c=aerial(c,P);}
-      vec4 vo=up(tV,vUv,L);c=c*vo.a+vo.rgb;vec4 s=texture2D(tS,vUv);c=c*(1.-s.a)+s.rgb;gl_FragColor=vec4(min(c,vec3(60.)),1.);}`);
+      vec4 vo=up(tV,vUv,L);c=c*vo.a+vo.rgb;vec4 s=texture2D(tS,vUv);c=c*(1.-s.a)+s.rgb;if(!(c.r+c.g+c.b<1e6))c=vec3(0.);gl_FragColor=vec4(min(c,vec3(60.)),1.);}`);
     this.down = mk(H + `uniform float uTh;void main(){vec2 p=uDir;vec3 c=vec3(0.);float w=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec3 s=texture2D(tC,vUv+vec2(i,j)*p).rgb;float k=(i==0?2.:1.)*(j==0?2.:1.);if(uTh>0.){float l=max(s.r,max(s.g,s.b));s*=smoothstep(uTh,uTh*3.,l);k/=1.+l*.25;}c+=s*k;w+=k;}gl_FragColor=vec4(c/w,1.);}`); this.down.uniforms.uTh = { value: 0 };
     this.upm = mk(H + `void main(){vec2 p=uDir;vec3 c=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)c+=texture2D(tB,vUv+vec2(i,j)*p).rgb*(i==0?2.:1.)*(j==0?2.:1.)/16.;gl_FragColor=vec4(c,1.);}`); this.upm.blending = THREE.CustomBlending; this.upm.blendSrc = this.upm.blendDst = THREE.OneFactor; this.upm.transparent = true;
     this.fin = mk(H + `

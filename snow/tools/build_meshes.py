@@ -9,7 +9,7 @@ def smooth_normals(P,I):
     fn=np.cross(P[I[:,1]]-P[I[:,0]],P[I[:,2]]-P[I[:,0]]);k=np.round(P*2000).astype(np.int64);_,inv=np.unique(k,axis=0,return_inverse=True);inv=inv.ravel()
     A=np.zeros((inv.max()+1,3))
     for c in range(3):np.add.at(A,inv[I[:,c]],fn)
-    n=A[inv];return n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-9)
+    n=A[inv];l=np.linalg.norm(n,axis=1,keepdims=True);return np.where(l<1e-12,[[0.,1.,0.]],n/np.maximum(l,1e-12))
 def write(name,parts,extra={}):
     blob=b'';meta={'parts':[],**extra}
     for pn,a in parts:
