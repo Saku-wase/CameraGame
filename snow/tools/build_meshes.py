@@ -200,7 +200,6 @@ if PART=='cave':
     for i in range(nd):
         for k in range(na):
             d=D0+(D1-D0)*(i+.5)/nd;t=(k+.5)/na
-            if any(((d-hd)/hw)**2+((t-ht)/hr*1.0)**2<1+.35*math.sin(d*2+t*40) for hd,ht,hw,hr in holes):continue
             a=i*(na+1)+k;F.append((a,a+na+1,a+1));F.append((a+1,a+na+1,a+na+2))
     P=np.array(V);I=np.array(F);n=smooth_normals(P,I)
     inner=dict(pos=P,nor=n,uv=np.array(U),idx=I.ravel())
@@ -220,7 +219,6 @@ if PART=='cave':
     for i in range(nt):
         for k in range(nx):
             d=D0-3+(D1-D0+6)*(i+.5)/nt;x=((k+.5)/nx*2-1)*X
-            if any(((d-hd)/(hw*1.0))**2+((x-math.cos(math.pi*(ht*1.16-.08))*13)/(hr*36))**2<1 for hd,ht,hw,hr in holes):continue
             a=i*(nx+1)+k;F.append((a,a+1,a+nx+1));F.append((a+1,a+nx+2,a+nx+1))
     # 端面: アーチ → 上端まで
     for end,(d,ii) in enumerate(((D0,0),(D1,nd))):

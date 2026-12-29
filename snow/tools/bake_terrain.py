@@ -144,6 +144,8 @@ m_=np.clip(blend*1.3,0,1)
 far=cf*(1-blend)+np.maximum(far,cf*.0)*blend
 erode(far,900000,3,FC,1.1,m_);thermal(far,FC,1.15,6,m_)
 far=np.maximum(far,900)
+# 地図の端は雲海の下へ沈める(端で切れた台地に見せない)
+_i=np.minimum(np.arange(FN),FN-1-np.arange(FN))*FC;_e=np.minimum.outer(_i,_i);far=900+(far-900)*ss(150,3000,_e+fbm(fx/1500,fd/1500,77,4)*900)
 
 print('local…')
 lx,ld=np.meshgrid(X0+np.arange(NX)*CELL,D0+np.arange(ND)*CELL)

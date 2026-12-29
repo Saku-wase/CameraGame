@@ -26,7 +26,7 @@ export class Trail {
     r.setRenderTarget(null); r.setClearColor(cc, ca); r.autoClear = ac;
   }
 }
-const MAX = 2600;
+const MAX = 3600;
 export class Spray {
   constructor(max = MAX) {
     this.max = max; this.scene = new THREE.Scene(); this.i = 0; this.P = new Float32Array(max * 4); this.K = new Float32Array(max * 4); this.V = new Float32Array(max * 3); this.A = new Float32Array(max * 4); // life,max,grow,drag
@@ -36,7 +36,7 @@ export class Spray {
       vertexShader: COMMON + `attribute vec4 iP,iK;varying vec2 vU;varying vec4 vK;varying vec3 vP;varying float vS;void main(){float a=iK.x*6.283;vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*position.xy;vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),T=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vP=iP.xyz+(R*q.x+T*q.y)*iP.w;vU=position.xy;vK=iK;vS=iP.w;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);if(iK.y<=0.)gl_Position=vec4(2.,2.,2.,1.);}`,
       fragmentShader: '#define SH_TAPS 4\n' + COMMON + SHADOW + `uniform sampler2D tDepth;uniform vec4 uRes;uniform mat4 uIPV;varying vec2 vU;varying vec4 vK;varying vec3 vP;varying float vS;
 void main(){float r=length(vU);if(r>1.)discard;vec2 sc=gl_FragCoord.xy*uRes.zw;float z=texture2D(tDepth,sc).r;vec4 w=uIPV*vec4(sc*2.-1.,z*2.-1.,1.);float sd=distance(w.xyz/w.w,uCam),pd=distance(vP,uCam);float so=sat((sd-pd)/(.12+vS*.5))*sat((pd-.35)/1.1);if(so<=0.)discard;
- vec2 u=vU*.16+vK.x*7.3;float a;if(vK.w<.5){float n=texture2D(tNoise,u).g*.65+texture2D(tNoise,u*2.7+vK.z*.10).g*.5;a=smoothstep(1.,.15,r+(n-.55)*1.25)*smoothstep(1.,.75,r);}else{float n=texture2D(tNoise,u*3.).a;a=smoothstep(1.,.2,r)*(.6+.6*n);}
+ vec2 u=vU*.16+vK.x*7.3;float a;if(vK.w<.5){float n=texture2D(tNoise,u).g*.5+texture2D(tNoise,u*2.7+vK.z*.10).g*.38+texture2D(tNoise,u*7.1).g*.30;a=smoothstep(.95,.10,r+(n-.55)*2.1)*smoothstep(1.,.75,r);a*=.55+.9*texture2D(tNoise,u*13.).a;}else{float n=texture2D(tNoise,u*3.).a;a=smoothstep(1.,.2,r)*(.6+.6*n);}
  a*=vK.y*so;if(a<.003)discard;vec3 aux=auxAt(vP.xz);float sun=sunVis(vP,vec3(0.,.4,0.),aux,gl_FragCoord.xy);vec3 V=normalize(vP-uCam);float ph=hg(dot(V,uSunDir),.72)*2.3+.20;float cv=mix(1.,.2,caveIn(vP));
  vec3 c=uSunCol*sun*ph*(1.-.35*a)+(skyAmb(vec3(0.,1.,0.))*.72+bounce(vec3(0.,-1.,0.),sun,1.)*.22)*cv;gl_FragColor=vec4(c*a,a);}` });
     const me = new THREE.Mesh(g, this.m); me.frustumCulled = false; this.scene.add(me);
