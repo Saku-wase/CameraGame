@@ -1,0 +1,97 @@
+// CDLOD 地形: 近くは 12cm 格子、遠くは 12km 先まで 1 ドローコール
+import * as THREE from 'three';
+import { U, mat } from './shaders.js';
+import { W, height } from './world.js';
+const G = 32, S0 = 4, LV = 13, MAX = 640, RK = 2.2;
+const VS = /* glsl */`
+attribute vec4 aNode; uniform float uG; uniform sampler2D tTrail; uniform vec4 uTrailC; uniform vec3 uLodC; varying vec3 vP;
+void main(){vec2 g=position.xz;float s=aNode.z,rg=s*${RK.toFixed(1)};vec2 w=aNode.xy+g*s;float d=max(abs(w.x-uLodC.x),abs(w.y-uLodC.z));
+ float m=sat((d/rg-1.52)/.42);vec2 f=fract(g*uG*.5)*2./uG;w-=f*s*m;float h=terrainH(w);
+ float dr=length(w-uCam.xz);if(dr<22.){vec2 q=w/uTrailC.z;vec4 t=texture2D(tTrail,q);h+=(-.15*t.r+.055*t.g)*smoothstep(22.,12.,dr);}
+ vP=vec3(w.x,h,w.y);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
+const FS = /* glsl */`
+uniform sampler2D tSnow,tRockD,tRockN,tTrail; uniform vec4 uTrailC; varying vec3 vP;
+float caus(vec2 p){float t=uTime*.9;vec2 a=p*.11+vec2(t*.021,t*.013),b=p*.13-vec2(t*.017,-t*.019)+.4;vec2 w=vec2(texture2D(tNoise,p*.05+t*.01).r,texture2D(tNoise,p*.05+.5-t*.012).r)*.10;
+ float x=texture2D(tNoise,a+w).b,y=texture2D(tNoise,b-w).b;float m=min(x,y);return pow(m*1.32,4.5)*2.2;}
+void main(){
+ vec3 P=vP;if(P.y<uClipY)discard;vec3 V=uCam-P;float dist=length(V);V/=dist;vec3 aux=auxAt(P.xz);vec2 lp=locP(P.xz);
+ vec3 g=inLoc(lp)?bicD(tLoc,lp)/vec3(1.,uL.z,uL.z):bicD(tFar,farP(P.xz))/vec3(1.,uF.z,uF.z);
+ vec3 Ng=normalize(vec3(-g.y,1.,g.z));float far=sat((dist-500.)/2500.);
+ // ---- 手続きノイズで起伏を足す
+ vec4 n0=texture2D(tNoise,P.xz*.0021),n1=texture2D(tNoise,P.xz*.017),n2=texture2D(tNoise,P.xz*.11);
+ vec2 bump=vec2(0.);float steep=1.-Ng.y;
+ if(dist>120.){float e=clamp(dist*.004,1.,24.);float sc=.0032;float a=texture2D(tNoise,P.xz*sc).g,b=texture2D(tNoise,(P.xz+vec2(e,0.))*sc).g,c=texture2D(tNoise,(P.xz+vec2(0.,e))*sc).g;
+  float k=sat((dist-120.)/500.)*(12.+steep*85.);bump+=vec2(a-b,a-c)/e*k*(1.-aux.b);}
+ vec3 N=normalize(Ng+vec3(bump.x,0.,bump.y));
+ // ---- 岩と雪の分布
+ float slope=1.-N.y;float rk=smoothstep(.30,.43,slope+(n1.g-.5)*.30+(n0.g-.5)*.22+(n2.g-.5)*.10*(1.-far));rk*=1.-aux.b;
+ vec2 dx=dFdx(P.xz),dy=dFdy(P.xz);float px=max(length(dx),length(dy));
+ // ---- 滑り跡
+ float tr=0.,berm=0.;vec2 tg=vec2(0.);float tw=smoothstep(23.,18.,max(abs(P.x-uTrailC.x),abs(P.z-uTrailC.y)));
+ if(tw>0.&&!(P.y<uWater&&-P.z>1700.&&-P.z<2026.)){vec2 q=P.xz/uTrailC.z;float e=1.5/2048.;vec4 t=texture2D(tTrail,q);tr=t.r*tw;berm=t.g*tw;
+  float a=dot(texture2D(tTrail,q+vec2(e,0.)).rg,vec2(-.15,.075))-dot(texture2D(tTrail,q-vec2(e,0.)).rg,vec2(-.15,.075));float b=dot(texture2D(tTrail,q+vec2(0.,e)).rg,vec2(-.15,.075))-dot(texture2D(tTrail,q-vec2(0.,e)).rg,vec2(-.15,.075));
+  tg=vec2(a,b)/(2.*e*uTrailC.z)*tw;}
+ // ---- 雪の細かい凹凸 (Normal Mapping)
+ vec3 Ns=N;float nf=1.-smoothstep(25.,140.,dist);
+ if(nf>0.){vec2 a=texture2D(tSnow,P.xz*.42).rg*2.-1.,b=texture2D(tSnow,P.zx*.093+.3).rg*2.-1.;vec2 wd=vec2(P.x*.35+P.z*.10,P.z*.05-P.x*.02);
+  vec2 rp=vec2(texture2D(tNoise,wd+vec2(.004,0.)).g-texture2D(tNoise,wd).g,texture2D(tNoise,wd+vec2(0.,.004)).g-texture2D(tNoise,wd).g)*mix(2.6,.8,aux.b);
+  vec2 lump=vec2(texture2D(tNoise,P.xz*.055+vec2(.004,0.)).g-texture2D(tNoise,P.xz*.055).g,texture2D(tNoise,P.xz*.055+vec2(0.,.004)).g-texture2D(tNoise,P.xz*.055).g)*1.7;
+  Ns=normalize(N+vec3(a.x*.14+b.x*.20,0.,-a.y*.14-b.y*.20)*nf*(1.-tr*.7)+vec3(rp.x+lump.x,0.,rp.y+lump.y)*nf-vec3(tg.x,0.,tg.y)*1.15);}
+ float sun=sunVis(P,Ng,aux,gl_FragCoord.xy);float cave=caveIn(P);float open=mix(1.,.14,cave)*aux.g;
+ float nl=dot(Ns,uSunDir),nv=sat(dot(Ns,V));vec3 H=normalize(V+uSunDir);float nh=sat(dot(Ns,H));
+ // ---- 雪: 表面下散乱 + 前方散乱 + 粒のきらめき
+ vec3 alb=vec3(.90,.925,.955)*(.965+.07*n2.g);alb*=1.-.05*tr;
+ vec3 wr=vec3(.10,.16,.26);vec3 df=sat((nl+wr)/(1.+wr));vec3 c=alb*uSunCol*sun*df;
+ float fs=pow(sat(dot(-V,uSunDir)),5.)*(1.-nv)*(1.-nv);c+=uSunCol*sun*vec3(1.,.93,.84)*fs*.42*sat(nl*3.+.3);
+ float rs=.52;c+=uSunCol*sun*sat(nl)*ggx(nh,rs*rs)*smithV(max(nv,.05),sat(nl),rs*rs)*(.028+.97*pow(1.-sat(dot(V,H)),5.))*.55;
+ float tot=1.-aux.g;vec3 amb=skyAmb(Ns)*open;amb+=alb*(uSunCol*.17*sun+(uZen+uHor)*.10)*tot*2.;amb+=cave*vec3(.05,.17,.27)*.6;
+ c+=alb*amb*(1.-.42*tr*(1.-sun*.4)-.10*berm*0.);c+=vec3(.02,.10,.17)*tr*(sun*.55+.18)*uSunCol.r*.35;
+ if(dist<70.&&sun>.02){float lv=log2(max(px,1e-4)*230.);float l0=floor(lv),fr=lv-l0;float gl=0.;
+  for(int i=0;i<2;i++){float cs=exp2(l0+float(i))/92.;vec2 q=P.xz/cs;vec2 id=floor(q);vec3 r=hash32(id+float(i)*7.);vec2 o=fract(q)-.5-(r.xy-.5)*.6;vec3 mn=normalize(vec3((r.x-.5)*1.7,1.,(r.y-.5)*1.7)+Ns*.8-vec3(0.,.8,0.));
+   float k=pow(sat(dot(mn,H)),1100.)*step(.55,r.z)*smoothstep(.42,.10,length(o));gl+=k*(i==0?1.-fr:fr);}
+  c+=uSunCol*sun*gl*30.*smoothstep(70.,30.,dist)*sat(nl*4.+.2)*(1.+2.*pow(sat(dot(-V,uSunDir)),4.));}
+ // ---- 岩 (トライプラナー)
+ if(rk>.004){vec3 w=pow(abs(N),vec3(5.));w/=w.x+w.y+w.z;float rs1=mix(.13,.016,sat(dist/900.));
+  vec3 ra=texture2D(tRockD,P.zy*rs1).rgb*w.x+texture2D(tRockD,P.xz*rs1).rgb*w.y+texture2D(tRockD,P.xy*rs1).rgb*w.z;ra*=mix(vec3(1.),texture2D(tRockD,P.zy*rs1*.17).rgb*w.x*3.2+texture2D(tRockD,P.xy*rs1*.17).rgb*(1.-w.x)*3.2,.6);
+  vec3 r1=texture2D(tRockN,P.zy*rs1).rgb,r2=texture2D(tRockN,P.xz*rs1).rgb,r3=texture2D(tRockN,P.xy*rs1).rgb;
+  vec3 Nr=normalize(N+vec3(0.,r1.g*2.-1.,r1.r*2.-1.)*w.x*.9+vec3(r2.r*2.-1.,0.,r2.g*2.-1.)*w.y*.9+vec3(r3.r*2.-1.,r3.g*2.-1.,0.)*w.z*.9);float rr=dot(vec3(r1.b,r2.b,r3.b),w);
+  // 岩棚に残る雪
+  float led=smoothstep(.50,.72,Nr.y+(n2.g-.5)*.35);
+  Surf s;s.P=P;s.N=Nr;s.V=V;s.alb=ra*vec3(.88,.92,1.);s.rough=mix(.62,.95,rr);s.metal=0.;s.ao=aux.g;s.sss=0.;s.coat=0.;s.sheen=0.;s.sssCol=vec3(0.);
+  vec3 rc=shadeObj(s,sun,aux);c=mix(c,rc,rk*(1.-led*.92));}
+ // 遠くの森
+ if(dist>380.){float f=smoothstep(1950.,1650.,P.y+(n0.g-.5)*500.)*smoothstep(.40,.52,n1.g+.12*n0.r)*(1.-smoothstep(.34,.5,slope));f*=sat((dist-380.)/300.)*(1.-aux.b);if(inLoc(lp))f=0.;
+  c=mix(c,vec3(.030,.045,.043)*(skyAmb(N)*2.+uSunCol*sun*sat(nl)*.9)+c*.12,f*.85);}
+ // ---- 氷の床(洞窟)と水中のコースティクス
+ float ice=cave*(1.-smoothstep(.2,.7,n1.g*.6+n2.g*.5-.18));
+ if(ice>.01){vec3 R=reflect(-V,normalize(mix(N,Ns,.25)));c=mix(c,vec3(.10,.30,.40)*(amb*2.2+uSunCol*sun*sat(nl))+mix(skyBase(R),vec3(.05,.19,.30),.85)*(.04+.6*pow(1.-nv,4.)),ice*.75);}
+ if(P.y<uWater&&-P.z>1700.&&-P.z<2026.){float dp=uWater-P.y;float k=caus(P.xz+P.y*.4);vec3 ab=exp(-dp*vec3(.95,.24,.16)*(1.+1./max(V.y,.12)*.5));vec3 bed=vec3(.56,.60,.56)*(.65+.5*n2.g);c=bed*(uSunCol*max(sun,.12)*(.20+k*.75)+skyAmb(vec3(0.,1.,0.))*open)*ab+vec3(.012,.12,.15)*(1.-ab)*(open+.25);}
+ gl_FragColor=vec4(finish(c,P),1.);}`;
+export class Terrain {
+  constructor() {
+    const g = new THREE.InstancedBufferGeometry(), v = [], ix = [];
+    for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) v.push(i / G, 0, j / G);
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = j * (G + 1) + i, b = a + G + 1; (i + j) & 1 ? ix.push(a, b, a + 1, a + 1, b, b + 1) : ix.push(a, b, b + 1, a, b + 1, a + 1); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix);
+    this.buf = new Float32Array(MAX * 4); this.att = new THREE.InstancedBufferAttribute(this.buf, 4); this.att.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aNode', this.att);
+    this.lodC = { value: new THREE.Vector3() };
+    this.mesh = new THREE.Mesh(g, mat(VS, FS, { uniforms: { uG: { value: G }, uLodC: this.lodC } })); this.mesh.frustumCulled = false; this.geo = g;
+    this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.box = new THREE.Box3(); this.mm = new Map();
+  }
+  range(x, z, s) { // ノードの高さ範囲(キャッシュ)
+    const k = x + ',' + z + ',' + s; let r = this.mm.get(k); if (r) return r; let a = 1e9, b = -1e9; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const h = height(x + s * i / 4, z + s * j / 4); if (h < a) a = h; if (h > b) b = h; }
+    const p = (b - a) * .35 + 1; if (this.mm.size > 20000) this.mm.clear(); this.mm.set(k, r = [a - p, b + p]); return r;
+  }
+  update(cam, lodPos) {
+    this.lodC.value.copy(lodPos || cam.position); const c = this.lodC.value; this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.n = 0;
+    const top = S0 * 2 ** (LV - 1), R = 1; const ox = Math.floor(c.x / top), oz = Math.floor(c.z / top);
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) this.rec((ox + i) * top, (oz + j) * top, top);
+    this.geo.instanceCount = this.n; this.att.clearUpdateRanges(); this.att.addUpdateRange(0, this.n * 4); this.att.needsUpdate = true;
+  }
+  rec(x, z, s) {
+    const r = this.range(x, z, s); this.box.min.set(x, r[0], z); this.box.max.set(x + s, r[1], z + s); if (!this.fr.intersectsBox(this.box)) return;
+    const c = this.lodC.value, dx = Math.max(x - c.x, c.x - x - s, 0), dz = Math.max(z - c.z, c.z - z - s, 0), d = Math.max(dx, dz);
+    if (s > S0 && d < s * .5 * RK * 1.94 ) { const h = s / 2; this.rec(x, z, h); this.rec(x + h, z, h); this.rec(x, z + h, h); this.rec(x + h, z + h, h); return; }
+    if (this.n < MAX) { this.buf.set([x, z, s, 0], this.n * 4); this.n++; }
+  }
+}

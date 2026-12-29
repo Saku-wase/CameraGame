@@ -1,0 +1,72 @@
+// 地形データの読み込みと高さの問い合わせ(物理と描画で同じ B スプライン補間を使う)
+import * as THREE from 'three';
+const url = f => new URL('../assets/' + f, import.meta.url);
+async function gz(f) {
+  const r = await fetch(url(f)); if (!r.ok) throw new Error(f + ' ' + r.status);
+  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+const json = f => fetch(url(f)).then(r => r.json());
+function un16(buf, w, h, lo, hi) {
+  const b = new Uint8Array(buf), n = w * h, o = new Float32Array(n), k = (hi - lo) / 65535;
+  for (let y = 0, i = 0; y < h; y++) { let a = 0; for (let x = 0; x < w; x++, i++) { a = (a + (b[i] << 8) + b[n + i]) & 65535; o[i] = lo + a * k; } }
+  return o;
+}
+function planar(buf, n, ch) { const b = new Uint8Array(buf), o = new Uint8Array(n * 4).fill(255); for (let c = 0; c < ch; c++) for (let i = 0; i < n; i++) o[i * 4 + c] = b[c * n + i]; return o; }
+const TY = { pos: Float32Array, uv: Float32Array, nor: Int16Array, col: Uint8Array, joint: Uint8Array, weight: Uint8Array, mat: Uint8Array, idx: Uint32Array };
+const SZ = { pos: 3, uv: 2, nor: 3, col: 4, joint: 4, weight: 4, mat: 1 };
+export async function loadMesh(name) {
+  const [m, b] = await Promise.all([json(name + '.json'), gz(name + '.bin')]); const g = {};
+  for (const p of m.parts) {
+    const ge = new THREE.BufferGeometry();
+    for (const k in SZ) if (p[k]) ge.setAttribute({ pos: 'position', nor: 'normal', uv: 'uv', col: 'aCol', joint: 'aJoint', weight: 'aWeight', mat: 'aMat' }[k],
+      new THREE.BufferAttribute(new TY[k](b, p[k][0], p[k][1]), SZ[k], k === 'nor' || k === 'weight' || k === 'col'));
+    ge.setIndex(new THREE.BufferAttribute(new Uint32Array(b, p.idx[0], p.idx[1]), 1)); g[p.name] = ge;
+  }
+  return { meta: m, geo: g };
+}
+export async function loadTex(f, srgb, aniso = 8) {
+  const im = await createImageBitmap(await (await fetch(url(f))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const t = new THREE.Texture(im); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
+}
+const ftex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+const btex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+
+export const W = {};
+export async function loadWorld(tick) {
+  const m = W.m = await json('world.json');
+  const jobs = [gz('local.bin'), gz('far.bin'), gz('localaux.bin'), gz('faraux.bin'), gz('props.bin')].map(p => p.then(r => (tick(), r)));
+  const [a, b, c, d, p] = await Promise.all(jobs);
+  W.loc = un16(a, m.nx, m.nd, m.lo, m.hi); W.far = un16(b, m.fn, m.fn, m.flo, m.fhi);
+  W.tLoc = ftex(W.loc, m.nx, m.nd); W.tFar = ftex(W.far, m.fn, m.fn);
+  W.auxL = planar(c, m.nx * m.nd, 3); W.tAuxL = btex(W.auxL, m.nx, m.nd); W.tAuxF = btex(planar(d, m.fn * m.fn, 2), m.fn, m.fn);
+  const pr = new Float32Array(p); W.trees = pr.subarray(0, m.trees * 4); W.rocks = pr.subarray(m.trees * 4);
+}
+const lut = (a, d) => { d = Math.min(Math.max(d / 10, 0), a.length - 1.001); const i = d | 0; return a[i] + (a[i + 1] - a[i]) * (d - i); };
+export const cx = d => lut(W.m.cx, d), width = d => lut(W.m.w, d);
+const w0 = new Float64Array(4), w1 = new Float64Array(4);
+function bs(f, w) { const a = 1 - f; w[0] = a * a * a / 6; w[1] = (3 * f * f * f - 6 * f * f + 4) / 6; w[2] = (3 * a * a * a - 6 * a * a + 4) / 6; w[3] = f * f * f / 6; }
+function bic(D, w, h, u, v) {
+  u = Math.min(Math.max(u, 1), w - 3.001); v = Math.min(Math.max(v, 1), h - 3.001); const i = u | 0, j = v | 0; bs(u - i, w0); bs(v - j, w1); let r = 0;
+  for (let b = 0; b < 4; b++) { const o = (j + b - 1) * w + i - 1; r += w1[b] * (D[o] * w0[0] + D[o + 1] * w0[1] + D[o + 2] * w0[2] + D[o + 3] * w0[3]); } return r;
+}
+export function height(x, z) {
+  const m = W.m, d = -z, u = (x - m.x0) / m.cell, v = (d - m.d0) / m.cell;
+  if (u > 2 && v > 2 && u < m.nx - 4 && v < m.nd - 4) return bic(W.loc, m.nx, m.nd, u, v);
+  return bic(W.far, m.fn, m.fn, (x - m.fx0) / m.fc, (d - m.fd0) / m.fc);
+}
+export function normal(x, z, o, e = .45) { o.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)); return o.normalize(); }
+export function aux(x, z) { const m = W.m, u = Math.round((x - m.x0) / m.cell), v = Math.round((-z - m.d0) / m.cell); if (u < 0 || v < 0 || u >= m.nx || v >= m.nd) return [0, 255]; const i = (v * m.nx + u) * 4; return [W.auxL[i] / 255 * .9 - .1, W.auxL[i + 1]]; }
+
+// 敷き詰め可能なノイズ: R=低周波 G=fbm B=細胞(ウォーリー) A=白色
+export function noiseTex() {
+  const N = 256, o = new Uint8Array(N * N * 4); let s = 1234567; const rnd = () => ((s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0, (s ^ s >>> 13) >>> 0) / 4294967296);
+  const lay = c => { const g = new Float32Array(c * c); for (let i = 0; i < c * c; i++) g[i] = rnd() * 6.2832; return (x, y) => { x *= c / N; y *= c / N; const i = x | 0, j = y | 0, f = x - i, h = y - j, q = (a, b) => { const t = g[((j + b) % c) * c + (i + a) % c]; return Math.cos(t) * (f - a) + Math.sin(t) * (h - b); }, u = f * f * f * (f * (f * 6 - 15) + 10), v = h * h * h * (h * (h * 6 - 15) + 10); const a = q(0, 0), b = q(1, 0), cc = q(0, 1), d = q(1, 1); return a + (b - a) * u + (cc - a) * v + (a - b - cc + d) * u * v; }; };
+  const L = [4, 8, 16, 32, 64, 128].map(lay), C = 12, P = []; for (let i = 0; i < C * C; i++) P.push([(i % C + rnd()) * N / C, ((i / C | 0) + rnd()) * N / C]);
+  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i += 4) {
+    const lo = L[0](x, y) + .5 * L[1](x, y); let f = 0, a = 1; for (let k = 1; k < 6; k++) { f += a * L[k](x, y); a *= .55; }
+    let m = 1e9; const ci = x / N * C | 0, cj = y / N * C | 0; for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) { const p = P[((cj + q + C) % C) * C + (ci + r + C) % C]; let dx = Math.abs(p[0] - x), dy = Math.abs(p[1] - y); dx = Math.min(dx, N - dx); dy = Math.min(dy, N - dy); m = Math.min(m, dx * dx + dy * dy); }
+    o[i] = 128 + lo * 150; o[i + 1] = 128 + f * 125; o[i + 2] = Math.min(255, Math.sqrt(m) * C / N * 235); o[i + 3] = rnd() * 255;
+  }
+  const t = new THREE.DataTexture(o, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
