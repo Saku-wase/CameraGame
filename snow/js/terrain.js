@@ -4,13 +4,13 @@ import { U, mat } from './shaders.js';
 import { W, height } from './world.js';
 const G = 32, S0 = 4, LV = 13, MAX = 640, RK = 2.2;
 const VS = /* glsl */`
-attribute vec4 aNode; uniform float uG; uniform sampler2D tTrail; uniform vec4 uTrailC; uniform vec3 uLodC; varying vec3 vP;
+attribute vec4 aNode; uniform float uG; uniform sampler2D tTrail; uniform vec4 uTrailC; uniform vec3 uLodC; uniform float uRut; varying vec3 vP;
 void main(){vec2 g=position.xz;float s=aNode.z,rg=s*${RK.toFixed(1)};vec2 w=aNode.xy+g*s;float d=max(abs(w.x-uLodC.x),abs(w.y-uLodC.z));
  float m=sat((d/rg-1.52)/.42);vec2 f=fract(g*uG*.5)*2./uG;w-=f*s*m;float h=terrainH(w);
- float dr=length(w-uCam.xz);if(dr<22.){vec2 q=w/uTrailC.z;vec4 t=texture2D(tTrail,q);h+=(-.085*t.r+.03*t.g)*smoothstep(9.,4.,dr);}
+ float dr=length(w-uCam.xz);if(dr<22.){vec2 q=w/uTrailC.z;vec4 t=texture2D(tTrail,q);h+=uRut*(-.085*t.r+.03*t.g)*smoothstep(9.,4.,dr);}
  vP=vec3(w.x,h,w.y);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 const FS = /* glsl */`
-uniform sampler2D tSnow,tRockD,tRockN,tTrail; uniform vec4 uTrailC; varying vec3 vP;
+uniform sampler2D tSnow,tRockD,tRockN,tTrail,tCx; uniform vec4 uTrailC; varying vec3 vP;
 float caus(vec2 p){float t=uTime*.9;vec2 a=p*.11+vec2(t*.021,t*.013),b=p*.13-vec2(t*.017,-t*.019)+.4;vec2 w=vec2(texture2D(tNoise,p*.05+t*.01).r,texture2D(tNoise,p*.05+.5-t*.012).r)*.10;
  float x=texture2D(tNoise,a+w).b,y=texture2D(tNoise,b-w).b;float m=min(x,y);return pow(m*1.32,4.5)*2.2;}
 void main(){
@@ -31,24 +31,28 @@ void main(){
  vec2 dx=dFdx(P.xz),dy=dFdy(P.xz);float px=max(length(dx),length(dy)),pg=sqrt(length(dx)*length(dy));
  // ---- 滑り跡
  float tr=0.,berm=0.;vec2 tg=vec2(0.);float tw=smoothstep(23.,18.,max(abs(P.x-uTrailC.x),abs(P.z-uTrailC.y)));
- if(tw>0.&&!(P.y<uWater&&-P.z>1700.&&-P.z<2026.)){vec2 q=P.xz/uTrailC.z;float e=1.5/2048.;vec4 t=texture2D(tTrail,q);tr=t.r*tw;berm=t.g*tw;
+ if(tw>0.&&!(P.y<uWater&&-P.z>1700.&&-P.z<2026.)){vec2 q=P.xz/uTrailC.z;float e=2.2/2048.;vec4 t=texture2D(tTrail,q);tr=t.r*tw;berm=t.g*tw;
   float a=dot(texture2D(tTrail,q+vec2(e,0.)).rg,vec2(-.15,.075))-dot(texture2D(tTrail,q-vec2(e,0.)).rg,vec2(-.15,.075));float b=dot(texture2D(tTrail,q+vec2(0.,e)).rg,vec2(-.15,.075))-dot(texture2D(tTrail,q-vec2(0.,e)).rg,vec2(-.15,.075));
   tg=vec2(a,b)/(2.*e*uTrailC.z)*tw;}
  // ---- 雪の細かい凹凸 (Normal Mapping)
- vec3 Ns=N;float nf=1.-smoothstep(25.,140.,dist);
+ float old=0.;vec3 Ns=N;float nf=1.-smoothstep(60.,320.,dist);
  if(nf>0.){vec2 a=texture2D(tSnow,P.xz*.42).rg*2.-1.,b=texture2D(tSnow,P.zx*.093+.3).rg*2.-1.;vec2 wd=vec2(P.x*.35+P.z*.10,P.z*.05-P.x*.02);
   vec2 rp=vec2(texture2D(tNoise,wd+vec2(.004,0.)).g-texture2D(tNoise,wd).g,texture2D(tNoise,wd+vec2(0.,.004)).g-texture2D(tNoise,wd).g)*mix(6.,3.6,aux.b);
   vec2 lump=vec2(texture2D(tNoise,P.xz*.055+vec2(.004,0.)).g-texture2D(tNoise,P.xz*.055).g,texture2D(tNoise,P.xz*.055+vec2(0.,.004)).g-texture2D(tNoise,P.xz*.055).g)*3.9;
   float gz=smoothstep(2700.,2790.,-P.z)*aux.b*smoothstep(.25,.6,n0.g+n1.g*.4);float groom=sin(P.x*(6.2832/.13))*.20*gz*smoothstep(.055,.02,px)*(1.-tr);rp*=1.-.6*gz;lump*=1.-.5*gz;
+  // 風が作った吹きだまり
+  vec2 dq=vec2(P.x*.030+P.z*.012,P.z*.017-P.x*.006);float d0=texture2D(tNoise,dq).g;lump+=vec2(texture2D(tNoise,dq+vec2(.006,0.)).g-d0,texture2D(tNoise,dq+vec2(0.,.006)).g-d0)*3.2*(1.-gz);
+  // 先に滑った人たちの跡
+  float rl=mix(1.,2.3,smoothstep(.06,.24,uSunTan));rp*=rl;lump*=rl;float D=-P.z;if(aux.b>.05&&dist<130.&&(D<800.||D>2085.&&D<2740.)){float ci=clamp(D*.1,0.,341.);int c0=int(ci);float cu=P.x-mix(texelFetch(tCx,ivec2(c0,0),0).r,texelFetch(tCx,ivec2(c0+1,0),0).r,fract(ci));for(int k=0;k<6;k++){float fk=float(k);float am=1.6+fk*.55,w0=.055+.013*fk;float xo=(fk-2.5)*5.2+am*sin(D*w0+fk*2.1)+3.*sin(D*.011+fk);float sl=am*w0*cos(D*w0+fk*2.1);float q=(cu-xo)/sqrt(1.+sl*sl);float tq=abs(q)-.15;float s=mod(fk,3.)<.5?q/.19:tq/.075;float fd=smoothstep(.09,.02,px)*(1.-tr);float on=exp(-s*s);groom+=s*on*.42*fd*(mod(fk,3.)<.5?1.:sign(q));old+=on*fd+exp(-s*s*.3)*(1.-fd)*.9*smoothstep(130.,60.,dist);}}
   Ns=normalize(N+vec3(a.x*.14+b.x*.20,0.,-a.y*.14-b.y*.20)*nf*(1.-tr*.7)+vec3(groom,0.,0.)+vec3(rp.x+lump.x,0.,rp.y+lump.y)*nf-vec3(tg.x,0.,tg.y)*1.15);}
  float sun=sunVis(P,Ng,aux,gl_FragCoord.xy);float cave=caveIn(P);float open=mix(1.,.14,cave)*aux.g;
  float nl=dot(Ns,uSunDir),nv=sat(dot(Ns,V));vec3 H=normalize(V+uSunDir);float nh=sat(dot(Ns,H));
  // ---- 雪: 表面下散乱 + 前方散乱 + 粒のきらめき
- vec3 alb=vec3(.90,.925,.955)*(.965+.07*n2.g);alb*=1.-.05*tr;
+ vec3 alb=vec3(.90,.925,.955)*(.965+.07*n2.g);alb*=1.-.05*tr-.20*min(old,1.);
  vec3 wr=vec3(.03,.07,.15);vec3 df=sat((nl+wr)/(1.+wr));vec3 c=alb*uSunCol*sun*df;
  float fs=pow(sat(dot(-V,uSunDir)),5.)*(1.-nv)*(1.-nv);c+=uSunCol*sun*vec3(1.,.93,.84)*fs*.24*sat(nl*3.+.3);
  float rs=.52;c+=uSunCol*sun*sat(nl)*ggx(nh,rs*rs)*smithV(max(nv,.05),sat(nl),rs*rs)*(.028+.97*pow(1.-sat(dot(V,H)),5.))*.55;
- float tot=1.-aux.g;vec3 amb=skyAmb(Ns)*open;amb+=alb*(uSunCol*.17*sun+(uZen+uHor)*.10)*tot*2.;amb+=cave*vec3(.05,.17,.27)*.6;
+ float tot=1.-aux.g;vec3 amb=skyAmb(Ns)*open;amb+=alb*(uSunCol*.17*sun+(uZen+uHor)*.10)*tot*2.;amb+=cave*vec3(.05,.17,.27)*.6;if(cave>.01)for(int i=0;i<3;i++){vec4 h=uHoles[i];vec2 q=vec2((-P.z-h.x)/(h.w*1.1),(P.x-h.y+1.4)/6.);amb+=cave*exp(-dot(q,q)*1.6)*(uZen*1.5+uHor*1.3+uSunCol*.05)*.75;}
  c+=alb*amb*(1.-.42*tr*(1.-sun*.4)-.10*berm*0.);c+=vec3(.02,.10,.17)*tr*(sun*.55+.18)*uSunCol.r*.35;
  if(dist<70.&&sun>.02){float lv=log2(max(pg,1e-4)*230.);float l0=floor(lv),fr=lv-l0;float gl=0.;
   for(int i=0;i<2;i++){float cs=exp2(l0+float(i))/92.;vec2 q=P.xz/cs;vec2 id=floor(q);vec3 r=hash32(id+float(i)*7.);vec2 o=fract(q)-.5-(r.xy-.5)*.6;vec3 mn=normalize(vec3((r.x-.5)*1.7,1.,(r.y-.5)*1.7)+Ns*.8-vec3(0.,.8,0.));
@@ -67,9 +71,9 @@ void main(){
  if(dist>380.){float f=smoothstep(1950.,1650.,P.y+(n0.g-.5)*500.)*smoothstep(.40,.52,n1.g+.12*n0.r)*(1.-smoothstep(.34,.5,slope));f*=sat((dist-380.)/300.)*(1.-aux.b);if(inLoc(lp))f=0.;
   c=mix(c,vec3(.030,.045,.043)*(skyAmb(N)*2.+uSunCol*sun*sat(nl)*.9)+c*.12,f*.85);}
  // ---- 氷の床(洞窟)と水中のコースティクス
- float ice=cave*(1.-smoothstep(.2,.7,n1.g*.6+n2.g*.5-.18));
+ float ice=cave*(1.-smoothstep(.36,.62,n1.g*.75+n2.g*.32));
  if(ice>.01){vec3 R=reflect(-V,normalize(mix(N,Ns,.25)));c=mix(c,vec3(.10,.30,.40)*(amb*2.2+uSunCol*sun*sat(nl))+mix(skyBase(R),vec3(.05,.19,.30),.85)*(.04+.6*pow(1.-nv,4.)),ice*.75);}
- if(P.y<uWater&&-P.z>1700.&&-P.z<2026.){float dp=uWater-P.y;float k=caus(P.xz+P.y*.4);vec3 ab=exp(-dp*vec3(.95,.24,.16)*(1.+1./max(V.y,.12)*.5));vec3 bed=vec3(.50,.55,.53)*(.65+.5*n2.g);c=bed*(uSunCol*max(sun,.12)*(.20+k*.75)+skyAmb(vec3(0.,1.,0.))*open)*ab+vec3(.008,.060,.082)*(1.-ab)*(open+.25);}
+ if(P.y<uWater&&-P.z>1700.&&-P.z<2026.){float dp=uWater-P.y;float k=caus(P.xz+P.y*.4);vec3 ab=exp(-dp*vec3(1.5,.46,.30)*(1.+1./max(V.y,.12)*.5));vec3 bed=vec3(.22,.26,.26)*(.65+.5*n2.g);c=bed*(uSunCol*max(sun,.12)*(.20+k*.38)+skyAmb(vec3(0.,1.,0.))*open)*ab+vec3(.008,.060,.082)*(1.-ab)*(open+.25);}
  gl_FragColor=vec4(finish(c,P),1.);}`;
 export class Terrain {
   constructor() {

@@ -6,7 +6,7 @@ export const U = {
   tLoc: { value: null }, tFar: { value: null }, tAuxL: { value: null }, tAuxF: { value: null }, tNoise: { value: null }, tSnow: { value: null }, tRockD: { value: null }, tRockN: { value: null }, tTrail: { value: null }, tBranch: { value: null },
   uL: { value: new THREE.Vector4() }, uF: { value: new THREE.Vector4() }, uWater: { value: 0 },
   tSh0: { value: null }, tSh1: { value: null }, tShR0: { value: null }, uSM0: { value: new THREE.Matrix4() }, uSM1: { value: new THREE.Matrix4() }, uShSize: { value: new THREE.Vector4(1, 1, 1, 1) },
-  uCaveCx: { value: new Float32Array(17) }, uHoles: { value: [] }, uFogIn: { value: 0 }, uRider: { value: new THREE.Vector3() }, uClipY: { value: -1e5 }, uTrailC: { value: new THREE.Vector4(0, 0, 48, 0) }, uWk: { value: new THREE.Vector3(0, -1, 0) },
+  uCaveCx: { value: new Float32Array(17) }, uHoles: { value: [] }, uFogIn: { value: 0 }, uRider: { value: new THREE.Vector3() }, uClipY: { value: -1e5 }, uTrailC: { value: new THREE.Vector4(0, 0, 48, 0) }, tCx: { value: null }, uRut: { value: 0 }, uWk: { value: new THREE.Vector3(0, -1, 0) },
 };
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
@@ -63,8 +63,8 @@ vec2 vogel(int i,int n,float a){float r=sqrt((float(i)+.5)/float(n)),t=float(i)*
 float cascade(vec3 P,vec3 N,vec2 fc){float a=ign(fc)*6.2832;
  vec4 q=uSM0*vec4(P+N*.025,1.);vec3 s=q.xyz;vec2 e=abs(s.xy-.5);float m=max(e.x,e.y);float r0=1.;
  if(m<.485&&s.z<1.){
-  float b=0.,n=0.;for(int i=0;i<6;i++){float z=texture2D(tShR0,s.xy+vogel(i,6,a)*.011).r;if(z<s.z-.0006){b+=z;n+=1.;}}
-  if(n>0.){float pen=clamp((s.z-b/n)*uShSize.w*.045/uShSize.y,.7*uShSize.x,.012);r0=0.;for(int i=0;i<SH_TAPS;i++)r0+=texture(tSh0,vec3(s.xy+vogel(i,SH_TAPS,a)*pen,s.z-.0005));r0/=float(SH_TAPS);}
+  float b=0.,n=0.;for(int i=0;i<12;i++){float z=texture2D(tShR0,s.xy+vogel(i,12,a)*.008).r;if(z<s.z-.0006){b+=z;n+=1.;}}
+  if(n>0.){float pen=clamp((s.z-b/n)*uShSize.w*.045/uShSize.y,1.5*uShSize.x,.012);r0=0.;for(int i=0;i<SH_TAPS;i++)r0+=texture(tSh0,vec3(s.xy+vogel(i,SH_TAPS,a)*pen,s.z-.0005));r0/=float(SH_TAPS);r0=mix(1.,r0,sat(n/3.));}
   if(m<.42)return r0;}
  q=uSM1*vec4(P+N*.22,1.);vec3 t=q.xyz;vec2 g=abs(t.xy-.5);float m1=max(g.x,g.y);float r1=1.;
  if(m1<.49&&t.z<1.){r1=0.;for(int i=0;i<8;i++)r1+=texture(tSh1,vec3(t.xy+vogel(i,8,a)*uShSize.x*2.1,t.z-.0011));r1/=8.;r1=mix(r1,1.,smoothstep(.40,.49,m1));}

@@ -75,17 +75,17 @@ export class Rider {
   pose(st, dt) {
     const s = this.s, J = this.J, k = r => 1 - Math.exp(-r * dt), brd = this.mode === 'board'; s.lean += (st.lean - s.lean) * k(14); s.air += ((st.air ? 1 : 0) - s.air) * k(st.air ? 7 : 16); s.tuck += (st.tuck - s.tuck) * k(6); s.grab += (st.grab - s.grab) * k(9); s.brake += (st.brake - s.brake) * k(8); s.twist += (st.steer - s.twist) * k(6);
     // 膝のばね(着地とギャップを吸収)
-    const tgt = .29 + .30 * st.charge + .16 * Math.abs(s.lean) + .20 * s.tuck + .10 * s.brake + s.air * (.12 + .26 * s.grab); s.cv += ((tgt - s.crouch) * 130 - s.cv * 15) * dt + st.bump * 1.0; s.crouch = clamp(s.crouch + s.cv * dt, .02, .62);
+    const tgt = .29 + .30 * st.charge + .16 * Math.abs(s.lean) + .34 * s.tuck + .10 * s.brake + s.air * (.12 + .26 * s.grab); s.cv += ((tgt - s.crouch) * 130 - s.cv * 15) * dt + st.bump * 1.0; s.crouch = clamp(s.crouch + s.cv * dt, .02, .62);
     const t = st.time, ch = Math.min(1, st.speed / 30) * (1 - s.air), jit = ((Math.sin(t * 37) * .6 + Math.sin(t * 61.3) * .4) * .006 + (Math.sin(t * 8.3) * .6 + Math.sin(t * 13.1 + 1) * .4) * .022) * ch, lean = s.lean * (1 - s.air * .75), H = .90 - s.crouch * .72 + jit; const S = Math.sin(lean), Co = Math.cos(lean);
     const yaw = brd ? -Math.PI / 2 + .10 : 0; // 体の向き(ボードは横乗り、左足前)
     const root = new Q().setFromAxisAngle(Y, yaw + (brd ? .28 * s.twist * .5 : -s.twist * .10)); const fw = v(0, 0, 1).applyQuaternion(root);
     // lean>0 = 左へ倒れる(+x)。骨盤は内側へ
     const pel = v(S * H * .95, Co * H + .055, 0); if (brd) { pel.x += (.03 - .10 * s.crouch) * 1 + s.lean * .02; pel.z += -.02 + .10 * s.tuck - .12 * s.brake; } else pel.z += -.10 - s.crouch * .30 + .06 * s.tuck;
-    const roll = -lean * (brd ? .62 : .42), pitch = (brd ? .42 : .50) + s.crouch * .55 + s.tuck * .42 + s.brake * -.12 + .10 * s.air;
+    const roll = -lean * (brd ? .62 : .42), pitch = (brd ? .42 : .50) + s.crouch * .55 + s.tuck * .72 + s.brake * -.12 + .10 * s.air;
     const pq = new Q().setFromAxisAngle(Z, roll * 1.1).multiply(root).multiply(new Q().setFromAxisAngle(X, pitch * .45)); // 骨盤
     const up = new Q().setFromAxisAngle(Z, roll * .55).multiply(root).multiply(new Q().setFromAxisAngle(Y, brd ? .55 + s.twist * .35 : -s.twist * .16 + Math.sin(t * 1.7) * .015)).multiply(new Q().setFromAxisAngle(X, pitch));
     const ch_ = ['spine', 'spine1', 'spine2', 'spine3', 'neck']; this.set('spine', pel, pq); for (let i = 1; i < 5; i++) { const a = ch_[i - 1], b = ch_[i], q = pq.clone().slerp(up, i / 3.2 > 1 ? 1 : i / 3.2); this.set(b, J[b].clone().sub(J[a]).applyQuaternion(this.R[a]).add(this.P[a]), q); }
-    const look = new Q().setFromAxisAngle(Z, roll * .25).multiply(new Q().setFromAxisAngle(Y, (brd ? .0 : 0) + s.twist * .22 + (st.look || 0))).multiply(new Q().setFromAxisAngle(X, .10 + s.tuck * .05));
+    const look = new Q().setFromAxisAngle(Z, roll * .25).multiply(new Q().setFromAxisAngle(Y, (brd ? .0 : 0) + s.twist * .22 + (st.look || 0))).multiply(new Q().setFromAxisAngle(X, .10 - s.tuck * .10));
     this.R.neck.slerp(look, .45); this.set('head', J.head.clone().sub(J.neck).applyQuaternion(this.R.neck).add(this.P.neck), look);
     // 足: 板の位置
     const sep = .155 + .05 * s.brake, edge = lean * .95, ft = {}, fq = {}; this.gm = {}; const lift = s.air * (.05 + .22 * s.grab);
@@ -100,7 +100,7 @@ export class Rider {
     for (const L of ['L', 'R']) {
       const sg = L === 'L' ? 1 : -1; const sh = 'shoulder' + L, sp = J[sh].clone().sub(J.spine3).applyQuaternion(cq).add(cp); this.set(sh, sp, cq); const up_ = J['uarm' + L].clone().sub(J[sh]).applyQuaternion(cq).add(sp); let h, hint;
       if (brd) { h = L === 'L' ? v(.20 - s.lean * .25, -.18 + s.air * .25, .47) : v(-.05 - s.lean * .25, -.10 + s.air * .30, -.46); h.y += sw * 2 + Math.abs(s.lean) * .06; h.x += -.08; h.applyAxisAngle(Z, roll * .4); h.add(cp); if (s.grab > .01) { const g = (L === 'R' ? v(-.14, .03 + lift, .02) : v(.30, .55, .50).add(v(0, cp.y - .3, 0))); h.lerp(g, L === 'R' ? s.grab : s.grab * .8); } hint = v(.2, -.7, -sg * .35); }
-      else { const pl = Math.max(0, sg * s.twist) * .10; h = v(sg * (.36 + .05 * Math.sin(t * 1.3 + sg) + .05 * Math.abs(s.lean) + s.air * .22 - s.tuck * .20), -.33 + sw + sg * .05 * Math.sin(t * 1.9) + pl + s.air * .16 + s.tuck * .10, .40 - .05 * s.air + .02 * s.tuck).applyQuaternion(new Q().setFromAxisAngle(Z, roll * .4)).add(cp); h.y -= .02; if (s.grab > .01) { h.lerp(L === 'R' ? v(-.10, .14 + lift, -.30) : v(.62, cp.y + .28, .1), s.grab); } hint = v(sg * .9, -.35, -.5); }
+      else { const pl = Math.max(0, sg * s.twist) * .10; h = v(sg * (.36 + .05 * Math.sin(t * 1.3 + sg) + .05 * Math.abs(s.lean) + s.air * .22 - s.tuck * .27), -.33 + sw + sg * .05 * Math.sin(t * 1.9) + pl + s.air * .16 + s.tuck * .13, .40 - .05 * s.air + .10 * s.tuck).applyQuaternion(new Q().setFromAxisAngle(Z, roll * .4)).add(cp); h.y -= .02; if (s.grab > .01) { h.lerp(L === 'R' ? v(-.10, .14 + lift, -.30) : v(.62, cp.y + .28, .1), s.grab); } hint = v(sg * .9, -.35, -.5); }
       const hq = new Q(); this.ik('uarm' + L, 'farm' + L, 'hand' + L, up_, h, hint, v(sg * .25, 0, -1), null); this.hand[L].copy(this.P['hand' + L]);
       if (!brd) { const dir = v(sg * (.20 + .25 * s.air) + s.lean * .1, -.62 + s.tuck * .50 + s.air * .1, -.62 - .4 * s.tuck).normalize(); const q = new Q().setFromUnitVectors(v(0, -1, 0), dir); this.gm['pole' + L] = [this.P['hand' + L].clone().addScaledVector(this.P['hand' + L].clone().sub(this.P['farm' + L]).normalize(), .055), q]; }
     }

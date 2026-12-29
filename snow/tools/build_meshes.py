@@ -1,5 +1,5 @@
 """Blender (pip install bpy) でゲーム用メッシュを作る。 python3 tools/build_meshes.py <素材フォルダ> <part>
-part: rider gear rocks tree cave lodge"""
+part: rider gear rocks tree cave lodge crowd"""
 import bpy,bmesh,sys,json,gzip,os,math,numpy as np
 from mathutils import Vector,noise
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets');SRC,PART=sys.argv[1:3]
@@ -303,3 +303,32 @@ if PART=='lodge':
     box((0,-.12,7.45),(23,.08,1.35),6,.01);box((0,0,8.62),(27.4,.62,.34),2,.15)
     gate=pack(it)
     write('lodge',[('lodge',lodge),('gate',gate)])
+
+if PART=='crowd':  # 観客: 滑る人の軽量版。mat 0上着 1肌 2帽子 3ズボン 4手袋 5靴、uv.x=腕の重み(振り上げ用)
+    reset();J=json.load(open(OUT+'/body.json'));B=gzip.decompress(open(OUT+'/body.bin','rb').read())
+    G=lambda p,k,t,n:np.frombuffer(B,t,p[k][1],p[k][0]).reshape(-1,n);PP=[];FF=[];MM=[];AA=[];o=0
+    def cls(n):
+        if n=='jacket':return 0
+        if n=='pants':return 3
+        if 'glove' in n:return 4
+        if 'helmet' in n:return 2
+        if 'boot' in n:return 5
+        if 'skin' in n:return 1
+        return 2 if 'goggles' in n or 'glass' in n else 0
+    for p in J['parts']:
+        P,Jn,W,I,M=G(p,'pos',np.float32,3),G(p,'joint',np.uint8,4),G(p,'weight',np.uint8,4)/255.,G(p,'idx',np.uint32,3),G(p,'mat',np.uint8,1).ravel()
+        arm=((((Jn>=15)&(Jn<=17))|(Jn>=19))*W).sum(1)
+        _,f,inv=np.unique(np.round(P*(1200 if p['name']=='misc' else 4000)).astype(int),axis=0,return_index=True,return_inverse=True);F=inv.ravel()[I];k=(F[:,0]!=F[:,1])&(F[:,1]!=F[:,2])&(F[:,0]!=F[:,2])
+        names=J['mats'];fm=np.array([cls(names[M[a]]) if p['name']=='misc' else (0 if p['name']=='jacket' else 3) for a in I[k][:,0]])
+        ob=newobj(p['name'],P[f],F[k]);me=ob.data;bm=bmesh.new();bm.from_mesh(me)
+        for i in range(6):me.materials.append(bpy.data.materials.new(str(i)))
+        bm.free();a=me.attributes.new('arm','FLOAT','POINT');a.data.foreach_set('value',arm[f].astype(np.float32))
+        if len(me.polygons)==len(fm):me.polygons.foreach_set('material_index',fm.astype(np.int32))
+        d=ob.modifiers.new('d','DECIMATE');d.ratio={'jacket':620,'pants':330,'misc':760}[p['name']]/len(me.polygons)
+        dg=bpy.context.evaluated_depsgraph_get();m=ob.evaluated_get(dg).to_mesh();m.calc_loop_triangles();V=np.array([v.co[:] for v in m.vertices]);A=np.zeros(len(V),np.float32)
+        if 'arm' in m.attributes:m.attributes['arm'].data.foreach_get('value',A)
+        T=np.array([t.vertices[:] for t in m.loop_triangles]);mi=np.array([m.polygons[t.polygon_index].material_index for t in m.loop_triangles]);N=smooth_normals(V,T)
+        for c in np.unique(mi):  # 色ごとに頂点を分ける
+            t=T[mi==c];u,iv=np.unique(t,return_inverse=True);PP.append(np.concatenate([V[u],N[u],A[u,None],np.full((len(u),1),c)],1));FF.append(iv.reshape(-1,3)+o);o+=len(u)
+    X=np.concatenate(PP);F=np.concatenate(FF)
+    write('crowd',[('person',dict(pos=X[:,:3],nor=X[:,3:6],uv=np.stack([X[:,6],X[:,6]],1),mat=X[:,7],idx=F.ravel()))],dict(armL=J['joints']['uarmL'],armR=J['joints']['uarmR']))
