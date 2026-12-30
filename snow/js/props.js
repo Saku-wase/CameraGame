@@ -198,7 +198,7 @@ export function park(scene, shadow, R) {
     const rx = -r.tz, rz = r.tx, at = (s, l, dy) => [r.x0 + r.tx * s + rx * l, r.y(s) + dy, r.z0 + r.tz * s + rz * l], n = Math.ceil(r.L / .7), ln = (l, dy) => Array.from({ length: n + 1 }, (_, i) => at(i / n * r.L, l, dy)), c = (r.c || 0) * 10, R_ = [rx, 0, rz], U_ = [0, 1, 0], F_ = [r.tx, 0, r.tz], neg = a => a.map(v => -v);
     if (r.t === 'log') { tube(ln(0, -r.w), r.w, 0, 4, 12); for (const s of [0, r.L]) { const o = P.length / 3, p = at(s, 0, -r.w), f = s ? F_ : neg(F_); vert(p, f, [0, 0], 5); for (let j = 0; j <= 12; j++) { const t = j / 12 * 6.2832; vert([p[0] + rx * Math.cos(t) * r.w, p[1] + Math.sin(t) * r.w, p[2] + rz * Math.cos(t) * r.w], f, [1, j / 12], 5); if (j) I.push(o, o + j, o + j + 1); } } }
     else if (r.w > .3) { const H = .34; for (let i = 0; i < n; i++) { const a = i / n * r.L, b = (i + 1) / n * r.L, u = [a, 0, b, 1]; quad(at(a, -r.w, 0), at(b, -r.w, 0), at(b, r.w, 0), at(a, r.w, 0), U_, 2 + c, u); for (const g of [-1, 1]) quad(at(a, g * r.w, -H), at(b, g * r.w, -H), at(b, g * r.w, 0), at(a, g * r.w, 0), R_.map(v => v * g), 1 + c, u); } for (const g of [-1, 1]) tube(ln(g * r.w, -.005), .032, 0, 0, 6); for (const [s, f] of [[0, neg(F_)], [r.L, F_]]) quad(at(s, -r.w, -H), at(s, r.w, -H), at(s, r.w, 0), at(s, -r.w, 0), f, 1 + c, [0, 0, .8, 1]); }
-    else { tube(ln(0, -.055), .055, 0, 1 + c, 10); tube(ln(0, -.30), .03, 0, 0, 6); }
+    else { tube(ln(0, -.07), .07, 0, 1 + c, 10); tube(ln(0, -.30), .03, 0, 0, 6); }
     // 脚: 雪面まで
     for (let s = .8; s < r.L; s += r.t === 'log' ? 5.4 : 3.6) for (const g of r.w > .3 ? [-.7, .7] : [0]) { const p = at(s, g * r.w, r.w > .3 ? -.3 : -.1), y = r.g(s) - .4; if (p[1] - y > .15) tube([p, [p[0], y, p[2]]], r.t === 'log' ? .11 : .04, 0, r.t === 'log' ? 4 : 0, 7); }
     // 入り口の雪のスロープ
@@ -213,8 +213,8 @@ export function park(scene, shadow, R) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('aPart', new THREE.Float32BufferAttribute(M, 1)); g.setIndex(I); const k0 = CULL.length;
   inst(scene, shadow, g, { iPos: new Float32Array(4) }, 1, 'vC=p;', `int m=int(mod(vM+.5,10.));float red=step(9.5,vM);vec4 nn=texture2D(tNoise,vUv*vec2(.35,1.)+vP.xz*.05);vec3 main_=mix(vec3(.015,.10,.42),vec3(.80,.045,.02),red);
    if(m==0){s.alb=vec3(.42,.44,.47);s.metal=.85;s.rough=.34+.2*nn.g;}
-   else if(m==1){float st=step(.5,fract((vUv.x+vUv.y*.6)*.25));s.alb=mix(main_,vec3(.88),st*step(.18,vUv.y)*step(vUv.y,.82)*.95);s.rough=.42;s.coat=.4;}
-   else if(m==2){float sc=smoothstep(.45,.75,texture2D(tNoise,vec2(vUv.x*.02,vUv.y*2.3)).g);s.alb=mix(vec3(.80,.83,.86),main_,step(abs(vUv.y-.5),.10));s.alb*=1.-.22*sc;s.rough=.3+.25*sc;s.coat=.5;}
+   else if(m==1){float st=step(.5,fract((vUv.x+vUv.y*.6)*.25));s.alb=mix(main_,vec3(.93,.50,.02),st*step(.18,vUv.y)*step(vUv.y,.82)*.95);s.rough=.42;s.coat=.4;}
+   else if(m==2){float sc=smoothstep(.45,.75,texture2D(tNoise,vec2(vUv.x*.02,vUv.y*2.3)).g);s.alb=mix(vec3(.62,.66,.70),main_,step(abs(vUv.y-.5),.10));s.alb*=1.-.22*sc;s.rough=.3+.25*sc;s.coat=.5;}
    else if(m==3){s.alb=vec3(.90,.925,.955);s.rough=.62;s.sss=.45;s.sssCol=vec3(.35,.5,.75);vec4 a=texture2D(tNoise,vP.xz*.55),b=texture2D(tNoise,vP.xz*3.1);N=normalize(N+vec3(a.r-.5+.5*(b.g-.5),0.,a.g-.5+.5*(b.r-.5))*.55);}
    else if(m==4){float gr=texture2D(tNoise,vec2(vUv.x*.08,vUv.y*2.)).g;s.alb=mix(vec3(.10,.062,.036),vec3(.34,.22,.13),gr);float sn=smoothstep(.50,.72,texture2D(tNoise,vP.xz*.45).g)*smoothstep(.55,.2,N.y)*step(0.,N.y);s.alb=mix(s.alb,vec3(.88),sn);s.rough=.75;N=normalize(N+vec3(0.,(gr-.5)*.7,0.));}
    else if(m==5){s.alb=mix(vec3(.42,.28,.15),vec3(.60,.43,.25),step(.5,fract(vUv.x*7.)));s.rough=.8;}

@@ -93,6 +93,7 @@ export class Rider {
   align(r1, r2, t1, t2) { const f = (a, b) => { const y = a.clone().normalize(), x = b.clone().addScaledVector(y, -b.dot(y)).normalize(); return new M4().makeBasis(x, y, new V3().crossVectors(x, y)); }; return new Q().setFromRotationMatrix(f(t1, t2).multiply(f(r1, r2).transpose())); }
   /** st: {lean, charge, air, tuck, grab, brake, speed, steer, bump, time, look} */
   pose(st, dt) {
+    for (const k in this.s) if (typeof this.s[k] === 'number' && !Number.isFinite(this.s[k])) this.s[k] = 0; // 壊れた値を次のコマへ持ち越さない
     const s = this.s, J = this.J, k = r => 1 - Math.exp(-r * dt), brd = this.mode === 'board'; s.lean += (st.lean - s.lean) * k(14); s.air += ((st.air ? 1 : 0) - s.air) * k(st.air ? 7 : 16); s.tuck += (st.tuck - s.tuck) * k(6); { const ch = st.gk && s.gk && st.gk !== s.gk && !(st.gk === 'method' && s.gk === 'melon'); s.grab += ((ch ? 0 : st.grab) - s.grab) * k(ch ? 22 : 11); } s.brake += (st.brake - s.brake) * k(8); s.twist += (st.steer - s.twist) * k(6);
     // 後ろ向き滑走: w=度合い、sh=のぞき込む肩(+1 左 / -1 右)。曲がる側の肩から行き先を見る
     s.sw += ((st.sw || 0) - s.sw) * k(11); if (Math.abs(st.side || 0) > .35) s.side = Math.sign(st.side); s.sh += (s.side - s.sh) * k(5); const w = s.sw, sh = s.sh;
@@ -100,7 +101,7 @@ export class Rider {
     s.rl = (s.rl || 0) + ((st.rail || 0) - (s.rl || 0)) * k(9); { const c = brd ? (w > .5 ? 1.3 : -1.2) : 0, tg = st.rail ? st.slide || 0 : 0; let l = tg; if (brd) { const base = -2.85 * w; l = clamp(base + tg, c - 1.7, c + 1.7) - base; } s.sl = (s.sl || 0) + (l - (s.sl || 0)) * k(12); }
     // 空中の段階: 踏み切りの伸び → 回転(頭と肩が先行) → 抱え込み → 着地前に開く → 衝撃を吸う
     s.spn += (clamp((st.sv || 0) / 7, -1, 1) * (st.air ? 1 : 0) - s.spn) * k(10); s.flp += (clamp((st.fv || 0) / 5.2, -1, 1) - s.flp) * k(9); s.opn += ((st.air && st.toG < .44 && st.airT > .25 ? 1 : 0) - s.opn) * k(st.air ? 10 : 7); s.wnd += ((st.wind || 0) - s.wnd) * k(st.air ? 16 : 7); s.pop = st.air ? Math.max(0, 1 - st.airT * 3) * (st.pop || 0) : s.pop * (1 - k(12));
-    if (st.hit) { const hq = clamp((st.hit / 11) ** .6, .25, 1.2); s.imp = Math.max(s.imp, hq); s.wob = Math.max(s.wob, st.sketch || 0); s.cv += hq * 7.5; } s.imp *= Math.exp(-3.4 * dt); s.wob *= Math.exp(-2.1 * dt);
+    if (st.hit) { const hq = clamp((Math.max(0, st.hit) / 11) ** .6, .25, 1.2); s.imp = Math.max(s.imp, hq); s.wob = Math.max(s.wob, st.sketch || 0); s.cv += hq * 7.5; } s.imp *= Math.exp(-3.4 * dt); s.wob *= Math.exp(-2.1 * dt);
     const A = s.air * (1 - s.opn), as = Math.abs(s.spn) * A; s.tk += (Math.abs(s.flp) * A - s.tk) * k(9); const tk = s.tk;
     const GT = brd ? GB : GS; if (st.gk && GT[st.gk] && st.gk !== s.gk && (s.grab < .12 || !s.gk)) { s.gk = st.gk; s.gf = brd && w > .5 ? 1 : 0; s.twk = 0; } if (!GT[s.gk]) s.gk = null; s.twk += (clamp(((st.held || 0) - .22) / .5, 0, 1) * (st.grab > .5 ? 1 : 0) - s.twk) * k(5); const g = s.gk ? GT[s.gk] : null, gw = g ? s.grab : 0, tw = s.twk, n = s.gf ? -1 : 1, tv = (a, b, i) => a + (b ? b[i] * tw : 0);
     // 膝のばね(着地とギャップを吸収)
