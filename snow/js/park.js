@@ -3,7 +3,7 @@ import { W, cx, height } from './world.js';
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const PARK = { d0: 2725, d1: 3228, medal: [5000, 12000, 22000] }, RAMP = 4;
 // d=始まり u=中心線からの横位置 L=長さ w=半幅 c=色
-const LAY = [
+export const LAY = [
   { d: 655, u: -6, L: 20, t: 'log', w: .22 }, { d: 1362, u: 5, L: 18, t: 'log', w: .22 },
   { d: 2748, u: -8, L: 26, t: 'box', w: .42, c: 0 }, { d: 2748, u: 8, L: 30, t: 'rail', w: .14, c: 1 },
   { d: 2888, u: 14, L: 38, t: 'kink', w: .14, c: 0 }, { d: 2992, u: -9, L: 34, t: 'wave', w: .42, c: 1 },

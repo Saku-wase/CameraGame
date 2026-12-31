@@ -161,15 +161,16 @@ export function village(scene, shadow, geo, person) {
   for (const [dd, u, r, s] of [[34, -31, .75, 1.35], [40, 31, -.7, 1.3], [66, -27, .35, 1.2], [74, 26, -.4, 1.35], [98, 1, .02, 1.7], [-8, 47, -1.1, 1.2], [-2, -49, 1.0, 1.25], [96, -40, .3, 1.3], [104, 42, -.2, 1.3], [-60, 52, -1.2, 1.15], [-72, -54, 1.25, 1.2], [-1010, 66, -.9, .8]]) put(geo.lodge, cx(F + dd) + u, -(F + dd), r, s, -.25);
 }
 // ゴール前の観客・防護ネット・のぼり、コース脇の竹ポール
-function inst(scene, shadow, g, A, n, vsBody, col, uni = {}) {
+export function inst(scene, shadow, g, A, n, vsBody, col, uni = {}) {
   const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(g.index); for (const k in A) q.setAttribute(k, new THREE.InstancedBufferAttribute(A[k], A[k].length / n)); q.instanceCount = n;
   const at = Object.keys(A).map(k => `attribute ${['float', 'vec2', 'vec3', 'vec4'][A[k].length / n - 1]} ${k};`).join('') + 'attribute float aPart;';
   const v = s => `${ROT}${at}${s ? '' : 'varying vec3 vP,vN,vC;varying vec2 vUv;varying float vM;'}void main(){${s ? 'vec3 vP,vN,vC;vec2 vUv;float vM;' : ''}vec3 p=position,n=normal;vUv=uv;vM=aPart;${vsBody}vP=p+iPos.xyz;vN=n;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
   const f = `${uni.tSign ? 'uniform sampler2D tSign;' : ''}varying vec3 vP,vN,vC;varying vec2 vUv;varying float vM;void main(){if(vP.y<uClipY)discard;vec3 V=normalize(uCam-vP),N=normalize(vN);if(dot(N,V)<0.)N=-N;vec3 aux=auxAt(vP.xz);Surf s;s.P=vP;s.V=V;s.metal=0.;s.rough=.7;s.ao=1.;s.coat=0.;s.sheen=.4;s.sss=0.;s.sssCol=vec3(0.);${col}s.N=N;gl_FragColor=vec4(finish(shadeObj(s,sunVis(vP,N,aux,gl_FragCoord.xy),aux),vP),1.);}`;
   const m = new THREE.Mesh(q, mat(v(0), f, { side: THREE.DoubleSide, uniforms: uni })); m.frustumCulled = false; scene.add(m); CULL.push(m); if (shadow) { const e = new THREE.Mesh(q, depthMat(v(1), DEPTH_F, { side: THREE.DoubleSide })); e.frustumCulled = false; shadow.add(e); CULL.push(e); }
+  return m;
 }
 export const CULL = [];
-const merge = L => { const P = [], N = [], T = [], M = [], I = []; let o = 0; for (const [g, m] of L) { P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); T.push(...g.attributes.uv.array); for (let i = 0; i < g.attributes.position.count; i++) M.push(m); for (const i of g.index.array) I.push(i + o); o += g.attributes.position.count; } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); r.setAttribute('aPart', new THREE.Float32BufferAttribute(M, 1)); r.setIndex(I); return r; };
+export const merge = L => { const P = [], N = [], T = [], M = [], I = []; let o = 0; for (const [g, m] of L) { P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); T.push(...g.attributes.uv.array); for (let i = 0; i < g.attributes.position.count; i++) M.push(m); for (const i of g.index.array) I.push(i + o); o += g.attributes.position.count; } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); r.setAttribute('aPart', new THREE.Float32BufferAttribute(M, 1)); r.setIndex(I); return r; };
 function crowd(scene, shadow, F, person) {
   let q = 7; const rn = () => (q = q * 16807 % 2147483647) / 2147483647; const HW = 13.5;
   // 観客: 胴・頭・帽子・脚・振り上げる腕
