@@ -1,7 +1,7 @@
 // 木・岩・氷の洞窟・湖・山小屋・旗
 import * as THREE from 'three';
 import { U, mat, depthMat } from './shaders.js';
-import { W, cx, width, height, normal } from './world.js';
+import { W, cx, width, height, normal, way, inForest } from './world.js';
 import { rails, local, RAMP } from './park.js';
 const nearRail = (x, z, m) => rails.some(r => { const [s, l] = local(r, { x, z }); return s > -30 && s < r.L + 22 && Math.abs(l) < m; });
 
@@ -16,7 +16,7 @@ vec3 treeCol(vec3 P,vec3 N,vec3 V,vec3 alb,float snow,float ao,vec2 fc,float woo
  Surf s;s.P=P;s.N=N;s.V=V;s.alb=mix(alb,vec3(.90,.925,.955),snow);s.rough=mix(.72,.6,snow);s.metal=0.;s.ao=ao;float fr=sat(distance(P,uCam)/260.);alb*=1.-.45*fr;s.alb=mix(alb,vec3(.90,.925,.955),snow*(1.-.35*fr));s.sss=mix(mix(.8,.2,fr),.45,snow)*(1.-wood);s.sssCol=mix(mix(vec3(.55,.72,.24),vec3(.38,.42,.26),fr),vec3(.35,.5,.75),snow);s.coat=0.;s.sheen=0.;return shadeObj(s,sun*mix(ao,1.,.45),aux);}`;
 const TREE_F = /* glsl */`
 uniform sampler2D tBranch; varying vec3 vP,vN; varying vec4 vC; varying vec2 vUv; varying float vFade;uniform vec2 uFadeR;${TREE_LIT}
-void main(){if(vP.y<uClipY)discard;float dc=distance(vP,uCam);float th=ign(gl_FragCoord.xy);if(uFadeR.x>0.&&dc<uFadeR.x+12.)th=1.-th;if(vFade*smoothstep(1.2,3.4,dc)<th+.002)discard;
+void main(){if(vP.y<uClipY)discard;float dc=distance(vP,uCam);float th=ign(gl_FragCoord.xy);if(uFadeR.x>0.&&dc<uFadeR.x+12.)th=1.-th;if(vFade*smoothstep(.9,1.7,dc)<th+.002)discard;
  vec3 V=normalize(uCam-vP),N=normalize(vN);vec3 alb;float snow=0.,al=1.,wood=0.;vec4 n=texture2D(tNoise,vP.xz*.31+vP.y*.17);
  if(vC.r<.2){alb=mix(vec3(.13,.095,.075),vec3(.24,.19,.155),texture2D(tNoise,vec2(vUv.x*2.,vUv.y*.4)).g*1.3-.2);snow=smoothstep(.55,.75,n.r*.5+.35*dot(N.xz,vec2(.6,-.5))+.1);wood=1.;}
  else if(vC.r<.6){vec4 t=texture2D(tBranch,vUv);al=t.a;vec2 w=fwidth(vUv)*1024.;al=sat((al-.38)/max(fwidth(al),.0001)+.5);if(al<.08)discard;alb=t.rgb*mix(.75,1.2,vC.a);if(!gl_FrontFacing)N=normalize(N*vec3(-1.,1.,-1.)+vec3(0.,.3,0.));snow=smoothstep(.42,.66,n.g*.8+.22*N.y)*.72;}
@@ -225,8 +225,8 @@ export function park(scene, shadow, R) {
   inst(scene, shadow, bg, { iPos: new Float32Array(wild) }, wild.length / 4, `float k=p.x;p.z+=sin(k*4.-uTime*6.+iPos.x)*.14*k+sin(p.y*2.+uTime*3.)*.05*k;p.xz=rot(.35)*p.xz;n.xz=rot(.35)*n.xz;vC=vec3(iPos.w);`, `if(vM<.5){float e=vUv.x*.9+pow(abs(vUv.y-.55),4.)*4.;if(e>.95)discard;s.alb=mix(vec3(.02,.13,.55),vec3(.88,.06,.03),step(1.,vC.x));s.alb=mix(s.alb,vec3(.92),step(.42,vUv.y)*step(vUv.y,.58));s.sss=.8;s.sssCol=vec3(.6,.6,.8);}else s.alb=vec3(.75);`);
 }
 export function gates(scene, shadow) {
-  const G = [], lane = d => 13 * Math.sin(d / 38); const D = [115, 205, 380, 445, 610, 690, 850, 930, 1010, 1175, 1255, 1450, 1510, 1620, 2215, 2290, 2470, 2640, 2720, 2800, 2985, 3060, 3215, 3300];
-  D.forEach((d, i) => { const w = width(d); let u = Math.sin(i * 1.9 + .6) * w * .30; if (d > 830 && d < 1300) u = lane(d); if (d > 1420 && d < 1640) u = Math.sin(i * 1.7) * 5; const x = cx(d) + u, h = d > 1420 && d < 1640 ? 3.2 : 4.2; G.push({ d, x, h, z: -d, hit: 0, t: 0 }); });
+  const G = [], lane = way; const D = [115, 205, 380, 445, 610, 690, 850, 930, 1010, 1175, 1255, 1450, 1510, 1620, 2215, 2290, 2470, 2640, 2720, 2800, 2985, 3060, 3215, 3300];
+  D.forEach((d, i) => { const w = width(d); let u = Math.sin(i * 1.9 + .6) * w * .30; if (inForest(d, 15)) u = lane(d); if (d > 1420 && d < 1640) u = Math.sin(i * 1.7) * 5; const x = cx(d) + u, h = inForest(d, 15) ? 2.9 : d > 1420 && d < 1640 ? 3.2 : 4.2; G.push({ d, x, h, z: -d, hit: 0, t: 0 }); });
   const pole = new THREE.CylinderGeometry(.022, .03, 2.5, 8); pole.translate(0, 1.0, 0); const cloth = new THREE.PlaneGeometry(.62, .92, 10, 8); cloth.translate(.335, 1.72, 0);
   const A = new Float32Array(G.length * 8), S = new Float32Array(G.length * 2); G.forEach((g, i) => { for (const s of [0, 1]) { const x = g.x + (s ? 1 : -1) * g.h; A.set([x, height(x, g.z), g.z, s ? 1 : -1], (i * 2 + s) * 4); } });
   const vs = c => `attribute vec4 iPos; attribute float iHit; varying vec3 vP,vN; varying vec2 vUv; varying float vH; void main(){vec3 p=position;vec3 n=normal;p*=1.+.55*smoothstep(50.,130.,distance(uCam.xz,iPos.xz));vH=iHit;vUv=uv;

@@ -1,6 +1,6 @@
 // レース: ライバル5人を、プレイヤーと同じ物理(Sim)で実際に滑らせる。順位・スリップストリーム・体当たり・スタートダッシュ
 import * as THREE from 'three';
-import { W, cx, width, height, normal } from './world.js';
+import { W, cx, width, height, normal, inForest } from './world.js';
 import { Sim, bot } from './sim.js';
 import { Rider } from './rider.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -13,9 +13,9 @@ export const RIVALS = [
   { n: 'トウマ', kind: 'ski', c: '#9be37a', st: ['#2f8a3c', '#1f2a22', '#c8f04a', '#2b3a2e', '#d8dcd4', '#2f8a3c'], pace: -.28, aggr: .4, trick: 1, wob: 1 },
 ];
 export const LEVEL = {
-  rookie: { n: 'ルーキー', base: -3.0, rub: .9, boost: .12, aggr: .4, wob: 1, dash: .2 },
-  pro: { n: 'プロ', base: -.95, rub: .7, boost: .45, aggr: .8, wob: .5, dash: .55 },
-  legend: { n: 'レジェンド', base: .0, rub: .4, boost: .75, aggr: 1.2, wob: .2, dash: .9 },
+  rookie: { n: 'ルーキー', base: -3.0, rub: .9, boost: .12, aggr: .4, wob: 1, nerve: 0, dash: .2 },
+  pro: { n: 'プロ', base: -.95, rub: .7, boost: .45, aggr: .8, wob: .5, nerve: .5, dash: .55 },
+  legend: { n: 'レジェンド', base: .0, rub: .4, boost: .75, aggr: 1.2, wob: .2, nerve: 1, dash: .9 },
 };
 const SLOT = [-3, 3, -5.6, 5.6, 0], ROW = [0, 0, 0, 0, 5];
 export class Race {
@@ -42,17 +42,17 @@ export class Race {
   think(dt) {
     if (!this.on) return; this.t += dt; const { me, L } = this;
     for (const r of this.R) {
-      const S = r.S, d = r.d, sp = S.speed; if (!S.go) continue; r.offT -= dt; r.cd -= dt; const D = S.dist, narrow = D > 1420 && D < 1820 ? .32 : D > 820 && D < 1320 ? .42 : 1;
-      if (r.offT <= 0) { r.offT = 2.5 + this.rn() * 3.5; r.off = (this.rn() * 2 - 1) * 5.5 * (.5 + .5 * d.wob); }
+      const S = r.S, d = r.d, sp = S.speed; if (!S.go) continue; r.offT -= dt; r.cd -= dt; const D = S.dist, narrow = D > 1420 && D < 1820 ? .32 : inForest(D, 25) ? .30 : 1;
+      if (r.offT <= 0) { r.offT = 2.5 + this.rn() * 3.5; r.off = (this.rn() * 2 - 1) * 5 * (.5 + .5 * d.wob); }
       let off = r.off * narrow, ahead = null, ag = 1e9; for (const o of this.all) if (o !== S && !o.fin) { const gz = S.p.z - o.p.z; if (gz > 1 && gz < 13 && gz < ag && Math.abs(o.p.x - S.p.x) < 2.2) { ag = gz; ahead = o; } }
       // 前が詰まったら、少し後ろについてから横へ出て抜く
       if (ahead && (ag < 5 || S.draft > .9) && sp > ahead.speed - .5) { const s = S.p.x >= ahead.p.x ? 1 : -1; r.sk = s * 2.6; r.skT = .7; } if ((r.skT = (r.skT || 0) - dt) > 0) off += r.sk * Math.max(.5, narrow);
-      const i = bot(S, { rail: false, trick: !!d.trick && L.base > -2, off, wide: false }); i.steer = clamp(i.steer + Math.sin(this.t * 1.3 + r.i * 2) * .10 * L.wob * d.wob, -1, 1);
+      const i = bot(S, { rail: false, trick: !!d.trick && L.base > -2, nerve: L.nerve, off, wide: false }); i.steer = clamp(i.steer + Math.sin(this.t * 1.3 + r.i * 2) * .10 * L.wob * d.wob, -1, 1);
       // 横に並んだプレイヤーへ寄せる
-      const gx = me.p.x - S.p.x, gz = S.p.z - me.p.z; if (r.cd <= 0 && S.on && me.on && Math.abs(gz) < 2.4 && Math.abs(gx) < 5 && Math.abs(gx) > .9 && D > 60) { r.cd = 6 + 10 * this.rn(); if (this.rn() < d.aggr * L.aggr) r.atk = .7; } if (r.atk > 0) { r.atk -= dt; if (S.on) i.steer = clamp(gx * .5, -1, 1); }
-      if (S.on && S.flow > .4 && Math.abs(i.steer) < .35 && this.rn() < dt * L.boost) i.boostHit = true; else if (!(D > 1650 && D < 1900)) i.boostHit = false; if (S.sw && S.on && S.onT > .4) i.grab = !S.gp;
+      const gx = me.p.x - S.p.x, gz = S.p.z - me.p.z; if (r.cd <= 0 && S.on && me.on && Math.abs(gz) < 2.4 && Math.abs(gx) < 5 && Math.abs(gx) > .9 && D > 60) { r.cd = 6 + 10 * this.rn(); if (this.rn() < d.aggr * L.aggr) r.atk = .7; } if (r.atk > 0) { r.atk -= dt; if (S.on && (!inForest(D) || Math.abs(gx) < 2)) i.steer = clamp(gx * .5, -1, 1); }
+      if (S.on && !inForest(D + 25, 25) && S.flow > .4 && Math.abs(i.steer) < .35 && this.rn() < dt * L.boost) i.boostHit = true; else if (!(D > 1650 && D < 1900)) i.boostHit = false; if (S.sw && S.on && S.onT > .4) i.grab = !S.gp;
       // 速さの調整: 地力+差に応じた小さな補正。急に追いつく・待つことはない
-      const gap = me.dist - S.dist; S.push = S.fin ? 0 : L.base + d.pace + clamp(gap / 90, -.6, 1) * L.rub; if (S.push < 0) S.push *= clamp((sp - 15) / 9, 0, 1); r.inp = i;
+      const gap = me.dist - S.dist; S.push = S.fin ? 0 : L.base + d.pace + clamp(gap / 90, -.6, 1) * L.rub; if (S.push < 0) S.push *= clamp((sp - 11) / 7, 0, 1); r.inp = i;
     }
   }
   step(H) {
@@ -61,7 +61,7 @@ export class Race {
     for (let a = 0; a < A.length; a++) for (let b = a + 1; b < A.length; b++) {
       const P = A[a], Q = A[b], dz = P.p.z - Q.p.z; if (Math.abs(dz) > 18 || !ok(P) || !ok(Q)) continue; const dx = P.p.x - Q.p.x, dy = P.p.y - Q.p.y, r = Math.hypot(dx, dz);
       // 後ろにつくと風よけ
-      if (Math.abs(dz) > 1.6 && Math.abs(dx) < 1.7 && Math.abs(dy) < 2.5) { const B = dz > 0 ? P : Q; if (B.speed > 13 && !B.fin) B.dN = 1; }
+      if (Math.abs(dz) > 1.6 && Math.abs(dx) < 1.7 && Math.abs(dy) < 2.5) { const B = dz > 0 ? P : Q; if (B.speed > 9 && !B.fin) B.dN = 1; }
       if (r > .95 || Math.abs(dy) > 1.5 || r < 1e-4) continue; const nx = dx / r, nz = dz / r, k = (.95 - r) * .5, va = P.v.x * nx + P.v.z * nz, vb = Q.v.x * nx + Q.v.z * nz, cl = vb - va; P.p.x += nx * k; P.p.z += nz * k; Q.p.x -= nx * k; Q.p.z -= nz * k; if (cl <= 0) continue;
       const j = cl * .62; P.v.x += nx * j; P.v.z += nz * j; Q.v.x -= nx * j; Q.v.z -= nz * j; if (Math.abs(nx) < .5 || cl < 1.8) continue; const d0 = -P.p.z, cv = (cx(d0 + 6) - cx(d0 - 6)) / 12 * Math.abs(P.v.z) * nx; vb - cv > cv - va ? this.shove(Q, P, nx, cl) : this.shove(P, Q, -nx, cl);
     }

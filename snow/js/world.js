@@ -44,6 +44,10 @@ export async function loadWorld(tick) {
 }
 const lut = (a, d) => { d = Math.min(Math.max(d / 10, 0), a.length - 1.001); const i = d | 0; return a[i] + (a[i + 1] - a[i]) * (d - i); };
 export const cx = d => lut(W.m.cx, d), width = d => lut(W.m.w, d);
+// 木立の区間。中を way(d) の線(中心線からの横位置)に沿って細い道が縫う
+export const FOREST = [[335, 498], [560, 728], [835, 1405], [2262, 2378], [2432, 2546], [2600, 2706]];
+export const inForest = (d, m = 0) => FOREST.some(([a, b]) => d > a - m && d < b + m);
+export const way = d => { let k = 0; for (const [a, b] of FOREST) if (d > a - 45 && d < b + 45) k = Math.max(k, Math.min(1, (d - a + 45) / 45, (b + 45 - d) / 45)); return k ? k * k * (3 - 2 * k) * (8 * Math.sin(d / 17) + 4 * Math.sin(d / 41 + 1)) : 0; };
 const w0 = new Float64Array(4), w1 = new Float64Array(4);
 function bs(f, w) { const a = 1 - f; w[0] = a * a * a / 6; w[1] = (3 * f * f * f - 6 * f * f + 4) / 6; w[2] = (3 * a * a * a - 6 * a * a + 4) / 6; w[3] = f * f * f / 6; }
 function bic(D, w, h, u, v) {

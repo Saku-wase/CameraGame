@@ -1,56 +1,42 @@
-// 斜面をにぎやかにするもの: コブ斜面、自然のコブ、林の島、倒木、切り株、リフト
+// 斜面をにぎやかにするもの: 縫って滑る木立、林の島、倒木、切り株、リフト
 import * as THREE from 'three';
-import { W, cx, width, height, normal } from './world.js';
+import { W, cx, width, height, normal, way, inForest, FOREST } from './world.js';
 import { rails, local, LAY } from './park.js';
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rnd = q => () => (q = q * 16807 % 2147483647) / 2147483647;
-// コブ斜面 [d0, d1, 中心線からの位置, 半幅]。片側に寄せて、入るかどうかを選べるようにする
-export const MOG = [[140, 262, 21, 14], [398, 492, -20, 15], [606, 722, 21, 14], [2236, 2352, 6, 25], [2470, 2545, -22, 15], [2618, 2702, 2, 24]];
-const LU = 9, LD = 15, HM = 1.05, KS = .64; // KS: 高さの補間でならされる分
-/** そこがコブ斜面なら [効き具合 0..1, 谷-1..山+1] */
-export function mogul(x, d) {
-  for (const [a, b, u0, w] of MOG) if (d > a && d < b) { const u = x - cx(d) - u0, k = ss(a, a + 14, d) * (1 - ss(b - 14, b, d)) * (1 - ss(w * .72, w, Math.abs(u))); if (k <= 0) return NO; const ju = .9 * Math.sin(d * .11 + u0) , jd = 1.6 * Math.sin(u * .33 + a); return [k, Math.cos(6.2832 * (u + ju) / LU) * Math.cos(6.2832 * (d + jd) / LD)]; } return NO;
-}
-const NO = [0, 0]; export const mogulY = (x, d) => { const m = mogul(x, d); return m[0] * m[1] * HM * KS; };
-const inMog = (d, u, m = 0) => MOG.some(([a, b, q, w]) => d > a - m && d < b + m && Math.abs(u - q) < w + m);
 const kickWay = (d, u, m = 2, back = 48, len = 105) => W.m.kick.some(([kd, ku, , kw]) => d > kd - back && d < kd + len && Math.abs(u - ku) < kw + m);
-export const humps = [];
-/** 高さデータにコブを彫る(地形を読み込んだ直後に一度だけ) */
-export function shapeMoguls() {
-  const m = W.m, at = (d0, d1, f) => { for (let j = Math.max(0, Math.floor((d0 - m.d0) / m.cell)); j <= (d1 - m.d0) / m.cell; j++) for (let i = 0; i < m.nx; i++) f(j * m.nx + i, m.x0 + i * m.cell, m.d0 + j * m.cell); };
-  for (let i = 3; i < W.auxL.length; i += 4) W.auxL[i] = 0; // a: コブの谷の深さ
-  for (const [a, b] of MOG) at(a, b, (i, x, d) => { const [k, c] = mogul(x, d); if (!k) return; W.loc[i] += k * c * HM; W.auxL[i * 4 + 1] *= 1 - k * (.5 * Math.max(0, -c)); W.auxL[i * 4 + 3] = 255 * k * Math.max(0, .15 - c) / 1.15; });
-  // ひとつずつ離れた自然のコブ。小さなジャンプ台になる
-  const r = rnd(4711); for (let n = 0; n < 900 && humps.length < 46; n++) { const d = r() < .62 ? 95 + r() * 720 : 2235 + r() * 470, u = (r() * 2 - 1) * width(d) * .66; if (inMog(d, u, 9) || kickWay(d, u, 7) || LAY.some(o => d > o.d - 45 && d < o.d + o.L + 25 && Math.abs(u - o.u) < 9) || humps.some(q => Math.hypot(q[0] - d, q[1] - u) < 21)) continue; humps.push([d, u, .85 + r() * .75, 4.6 + r() * 2]); }
-  for (const [hd, hu, h, R] of humps) at(hd - R * 1.5, hd + R * 1.2, (i, x, d) => { const q = Math.hypot((d - hd) / (d < hd ? 1.35 : .95), x - cx(d) - hu) / R; if (q < 1) W.loc[i] += h * (1 - q * q) ** 2; });
-}
 const LIFT = [[92, 806, 66, 51], [2246, 2706, 75, 63]], liftX = d => { for (const [a, b, u0, u1] of LIFT) if (d > a - 12 && d < b + 12) { const t = (d - a) / (b - a); return (cx(a) + u0) * (1 - t) + (cx(b) + u1) * t; } return 1e9; };
 const nearRail = (x, z, m) => rails.some(r => { const [s, l] = local(r, { x, z }); return s > -34 && s < r.L + 22 && Math.abs(l) < m; });
 /** 木・岩・倒木・切り株を植える。旗の道、ジャンプ台、レール、リフトの下は空ける */
 export function plant(G) {
-  // 元からある木と岩: コブの中の岩と若木はどけ、形の変わった地面に高さを合わせる
-  const fix = (a, off, drop) => { const o = []; for (let i = 0; i < a.length; i += 4) { const x = a[i], z = a[i + 2], s = a[i + 3], u = x - cx(-z), m = inMog(-z, u); if (m && drop(s) || !m && -z < 2720 && humps.some(q => Math.hypot(q[0] + z, q[1] - u) < q[3] + 1.5)) continue; o.push(x, m ? height(x, z) - off * s : a[i + 1], z, s); } return new Float32Array(o); }; W.trees = fix(W.trees, .1, () => true); W.rocks = fix(W.rocks, .05, () => true);
+  // 元からある木と岩は、木立の道の上だけ空ける
+  // 道をふさぐ倒木は、道がまっすぐになる所だけに置き、跳んだ先も空けておく。hop: [d, x, 道の傾き]
+  const hop = []; W.hop = []; for (let n = 1; n * 53.4 < 2720; n++) { const d = Math.round(n * Math.PI * 17), l = W.hop.at(-1) || -99; if (!FOREST.some(([a, b]) => d > a + 34 && d < b - 22) || d - l < 95 || G.some(g => g.d > d - 9 && g.d < d + 16) || W.m.kick.some(([kd]) => d > kd - 30 && d < kd + 55) || nearRail(cx(d) + way(d), -d, 6)) continue; const X = e => cx(e) + way(e); hop.push([d, X(d), (X(d + 2) - X(d - 2)) / 4]); W.hop.push(d); }
+  const hopWay = (x, d) => hop.some(([h, hx, k]) => d > h - 3 && d < h + 30 && Math.abs(x - hx - k * (d - h)) < 3.2);
+  const TR = 3.5, fix = a => { const o = []; for (let i = 0; i < a.length; i += 4) { const d = -a[i + 2]; if (inForest(d, 30) && (Math.abs(a[i] - cx(d) - way(d)) < TR || hopWay(a[i], d))) continue; o.push(a[i], a[i + 1], a[i + 2], a[i + 3]); } return new Float32Array(o); }; W.trees = fix(W.trees); W.rocks = fix(W.rocks);
   const r = rnd(20261), T = [], cells = new Map(), key = (x, z) => (x >> 1) + ',' + (z >> 1), put = (x, z) => { cells.set(key(x, z), 1); }, busy = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (cells.has(((x >> 1) + a) + ',' + ((z >> 1) + b))) return true; return false; };
   for (let i = 0; i < W.trees.length; i += 4) if (W.trees[i + 3] > .55) put(W.trees[i], W.trees[i + 2]); for (let i = 0; i < W.rocks.length; i += 4) put(W.rocks[i], W.rocks[i + 2]);
   // 旗から旗へまっすぐ滑る線
-  const lane = d => { if (d > 820 && d < 1420) return cx(d) + 13 * Math.sin(d / 38); let p = { d: 0, x: 0 }; for (const g of G) { if (g.d >= d) return p.x + (g.x - p.x) * (d - p.d) / (g.d - p.d); p = g; } return cx(d); };
+  const lane = d => { if (inForest(d, 20)) return cx(d) + way(d); let p = { d: 0, x: 0 }; for (const g of G) { if (g.d >= d) return p.x + (g.x - p.x) * (d - p.d) / (g.d - p.d); p = g; } return cx(d); };
   const n = new THREE.Vector3(), free = (x, d, m) => { const u = x - cx(d); if (d < 62 || d > 3185 || d > 1405 && d < 2236 || Math.abs(u) < 6 || Math.abs(x - lane(d)) < m || Math.abs(x - liftX(d)) < 5.5 || kickWay(d, u) || nearRail(x, -d, 7) || G.some(g => Math.abs(d - g.d) < 17 && Math.abs(x - g.x) < g.h + 3.5)) return false; return !busy(x, -d) && normal(x, -d, n).y > .74; };
   const tree = (x, d, s) => { T.push(x, height(x, -d) - .10, -d, s); put(x, -d); };
   // 林の島: 斜面の中に固まって立つ。間をすり抜けられる
-  const isle = (d0, d1, step) => { for (let d = d0; d < d1; d += step * (.7 + r() * .6)) for (const s of [-1, 1]) { if (r() < .18) continue; const w = width(d), u = s * (9.5 + r() * Math.max(4, Math.min(38, w - 11))), R = 3 + r() * 5, c = 4 + r() * 11 | 0; for (let k = 0; k < c; k++) { const a = r() * 6.28, q = Math.sqrt(r()) * R, x = cx(d) + u + Math.cos(a) * q, e = d + Math.sin(a) * q * 1.4; if (!free(x, e, 7.2) || inMog(e, x - cx(e), 1.5)) continue; tree(x, e, (.42 + r() * .72) * (k ? .9 : 1.12)); } } };
+  const isle = (d0, d1, step) => { for (let d = d0; d < d1; d += step * (.7 + r() * .6)) for (const s of [-1, 1]) { if (r() < .18) continue; const w = width(d), u = s * (9.5 + r() * Math.max(4, Math.min(38, w - 11))), R = 3 + r() * 5, c = 4 + r() * 11 | 0; for (let k = 0; k < c; k++) { const a = r() * 6.28, q = Math.sqrt(r()) * R, x = cx(d) + u + Math.cos(a) * q, e = d + Math.sin(a) * q * 1.4; if (!free(x, e, 7.2)) continue; tree(x, e, (.42 + r() * .72) * (k ? .9 : 1.12)); } } };
   isle(78, 822, 7.5); isle(2240, 2722, 7);
-  // 森の区間を詰める
-  for (let i = 0; i < 900; i++) { const d = 822 + r() * 575, x = cx(d) + (r() * 2 - 1) * width(d) * 1.05; if (free(x, d, 6.6)) tree(x, d, .5 + r() * .75); }
+  // 縫って滑る木立: 斜面いっぱいに木が立ち、道だけが細く空く。道を外れても、木の間は抜けられる
+  const CELL = 5.4; for (const [a, b] of FOREST) for (let d = a, j = 0; d < b; d += CELL, j++) for (let u = -width(d) * 1.02 + (j & 1) * CELL / 2; u < width(d) * 1.02; u += CELL) {
+    const e = d + (r() - .5) * 2.6, x = cx(e) + u + (r() - .5) * 2.6, v = x - cx(e), s = .45 + r() * .6; if (r() < .10 || Math.abs(v - way(e)) < TR + .3 || hopWay(x, e) || Math.abs(x - liftX(e)) < 5 || nearRail(x, -e, 4.5) || W.m.kick.some(([kd, ku]) => e > kd - 42 && e < kd + 55 && Math.abs(v - ku) < 5.5) || G.some(g => Math.abs(e - g.d) < 5 && Math.abs(x - g.x) < g.h + 1.2) || busy(x, -e)) continue; tree(x, e, s); }
   // 両脇の森。コースの縁をはっきりさせる
   for (let i = 0; i < 9000; i++) { const up = r() < .6, d = up ? 66 + r() * 760 : 2240 + r() * 940, s = r() < .5 ? -1 : 1, w = width(d), u = s * (w * (d > 2715 ? .72 : .86) + r() * r() * 75), x = cx(d) + u, c = Math.sin(x * .061 + d * .017) + Math.sin(d * .053 - x * .023) + (r() - .5); if (c < (up ? .15 : -.35) || !free(x, d, 9)) continue; tree(x, d, .5 + r() * r() * .85); }
   { const t = new Float32Array(W.trees.length + T.length); t.set(W.trees); t.set(T, W.trees.length); W.trees = t; }
   // 岩
-  const K = []; for (let i = 0; i < 210; i++) { const d = r() < .6 ? 90 + r() * 1290 : 2240 + r() * 470, x = cx(d) + (r() * 2 - 1) * width(d) * .95; if (!free(x, d, 8.5) || inMog(d, x - cx(d), 2)) continue; const h = .5 + r() * r() * 1.7; K.push(x, height(x, -d) - h * .05, -d, h); put(x, -d); }
+  const K = []; for (let i = 0; i < 210; i++) { const d = r() < .6 ? 90 + r() * 1290 : 2240 + r() * 470, x = cx(d) + (r() * 2 - 1) * width(d) * .95; if (!free(x, d, 8.5)) continue; const h = .5 + r() * r() * 1.7; K.push(x, height(x, -d) - h * .05, -d, h); put(x, -d); }
   { const t = new Float32Array(W.rocks.length + K.length); t.set(W.rocks); t.set(K, W.rocks.length); W.rocks = t; }
   // 倒木(跳び越えられる)と切り株。W.objs: x,底,z,半径,上端,名前,跳び越え点の対象か
-  W.objs = []; W.logs = []; W.stumps = [];
-  for (let i = 0; i < 700 && W.logs.length < 34; i++) { const d = r() < .5 ? 110 + r() * 700 : r() < .5 ? 840 + r() * 540 : 2245 + r() * 450, x = cx(d) + (r() * 2 - 1) * width(d) * .72, L = 4.2 + r() * 2.8, a = (r() - .5) * .9; if (!free(x, d, 9.5) || inMog(d, x - cx(d), 4) || W.logs.some(q => Math.hypot(q[0] - x, q[2] + d) < 26)) continue; const R = .22 + r() * .10, dx = Math.cos(a) * L / 2, dz = Math.sin(a) * L / 2, y0 = height(x - dx, -d - dz) + R * .7, y1 = height(x + dx, -d + dz) + R * .7, ym = Math.max((y0 + y1) / 2, height(x, -d) + R * .5); W.logs.push([x, ym, -d, dx, (y1 - y0) / 2, dz, R]); const g = [x, x]; for (let k = -L / 2 + .3; k <= L / 2 - .2; k += .55) { const t = k / L * 2, y = ym + (y1 - y0) / 2 * t; W.objs.push([x + dx * t, y - R, -d + dz * t, R, y + R * .7, '倒木', W.logs.length]); put(x + dx * t, -d + dz * t); } }
-  for (let i = 0; i < 900 && W.stumps.length < 90; i++) { const d = r() < .55 ? 100 + r() * 720 : r() < .4 ? 830 + r() * 560 : 2245 + r() * 460, x = cx(d) + (r() * 2 - 1) * width(d) * .9; if (!free(x, d, 7.5) || inMog(d, x - cx(d), 2)) continue; const s = .75 + r() * .7, y = height(x, -d); W.stumps.push([x, y, -d, s]); W.objs.push([x, y, -d, .30 * s, y + .68 * s, '切り株', 0]); put(x, -d); }
+  W.objs = []; W.logs = []; W.stumps = []; const log = (x, d, L, a, R) => { const dx = Math.cos(a) * L / 2, dz = Math.sin(a) * L / 2, y0 = height(x - dx, -d - dz) + R * .7, y1 = height(x + dx, -d + dz) + R * .7, ym = Math.max((y0 + y1) / 2, height(x, -d) + R * .5); W.logs.push([x, ym, -d, dx, (y1 - y0) / 2, dz, R]); const g = [x, x]; for (let k = -L / 2 + .3; k <= L / 2 - .2; k += .55) { const t = k / L * 2, y = ym + (y1 - y0) / 2 * t; W.objs.push([x + dx * t, y - R, -d + dz * t, R, y + R * .7, '倒木', W.logs.length]); put(x + dx * t, -d + dz * t); } };
+  for (let i = 0; i < 700 && W.logs.length < 34; i++) { const d = r() < .5 ? 110 + r() * 700 : r() < .5 ? 840 + r() * 540 : 2245 + r() * 450, x = cx(d) + (r() * 2 - 1) * width(d) * .72, L = 4.2 + r() * 2.8, a = (r() - .5) * .9; if (!free(x, d, 9.5) || W.logs.some(q => Math.hypot(q[0] - x, q[2] + d) < 26)) continue; log(x, d, L, a, .22 + r() * .10); }
+  for (const [d, x, k] of hop) log(x, d, 6.4, Math.atan(k), .23); // 道をふさぐ倒木
+  for (let i = 0; i < 900 && W.stumps.length < 90; i++) { const d = r() < .55 ? 100 + r() * 720 : r() < .4 ? 830 + r() * 560 : 2245 + r() * 460, x = cx(d) + (r() * 2 - 1) * width(d) * .9; if (!free(x, d, 7.5)) continue; const s = .75 + r() * .7, y = height(x, -d); W.stumps.push([x, y, -d, s]); W.objs.push([x, y, -d, .30 * s, y + .68 * s, '切り株', 0]); put(x, -d); }
 }
 // ---------- 形 ----------
 const cyl = (a, b, r0, r1, S = 8) => { const v = b.clone().sub(a), l = v.length(), g = new THREE.CylinderGeometry(r1, r0, l, S, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
