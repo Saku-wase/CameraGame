@@ -6,10 +6,10 @@ const V3 = THREE.Vector3, v = (x = 0, y = 0, z = 0) => new V3(x, y, z), Q = THRE
 const X = v(1), Y = v(0, 1), Z = v(0, 0, 1), lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const BV = /* glsl */`attribute vec4 aJoint,aWeight; attribute float aMat; uniform mat4 uB[22]; uniform float uTm; varying vec3 vP,vN,vR; varying vec2 vUv; varying float vM;
 void main(){mat4 m=uB[int(aJoint.x)]*aWeight.x+uB[int(aJoint.y)]*aWeight.y+uB[int(aJoint.z)]*aWeight.z+uB[int(aJoint.w)]*aWeight.w;m/=dot(aWeight,vec4(1.));vec3 p=position;vR=position;vM=aMat;vUv=uv;p+=normal*FLAP;vP=(m*vec4(p,1.)).xyz;vN=mat3(m)*normal;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
-const RF = /* glsl */`uniform sampler2D tJac,tPan; uniform vec3 uC[6]; uniform float uBoard,uSnowy; varying vec3 vP,vN,vR; varying vec2 vUv; varying float vM;
+const RF = /* glsl */`uniform float uFP,uNk;uniform sampler2D tJac,tPan; uniform vec3 uC[6]; uniform float uBoard,uSnowy; varying vec3 vP,vN,vR; varying vec2 vUv; varying float vM;
 vec3 nmap(vec3 N,vec3 P,vec2 u,vec3 t){vec3 a=dFdx(P),b=dFdy(P);vec2 c=dFdx(u),d=dFdy(u);vec3 p=cross(b,N),q=cross(N,a);vec3 T=p*c.x+q*d.x,B=p*c.y+q*d.y;float k=inversesqrt(max(dot(T,T),dot(B,B))+1e-20);return normalize(T*k*t.x+B*k*t.y+N*t.z);}
 float seam(float x,float w){return smoothstep(w,w*.4,abs(x));}
-void main(){if(vP.y<uClipY)discard;vec3 V=normalize(uCam-vP),N=normalize(vN);if(dot(N,V)<-.15)N=-N;vec3 aux=auxAt(vP.xz);Surf s;s.P=vP;s.V=V;s.metal=0.;s.ao=1.;s.sss=0.;s.sssCol=vec3(.3);s.coat=0.;s.sheen=0.;s.rough=.7;int m=int(vM+.5);vec3 r=vR;vec3 n0=N;
+void main(){if(uFP>1.5||uFP>.5&&(vR.y>uNk&&abs(vR.x)<.19||distance(vP,uCam)<.20))discard;if(vP.y<uClipY)discard;vec3 V=normalize(uCam-vP),N=normalize(vN);if(dot(N,V)<-.15)N=-N;vec3 aux=auxAt(vP.xz);Surf s;s.P=vP;s.V=V;s.metal=0.;s.ao=1.;s.sss=0.;s.sssCol=vec3(.3);s.coat=0.;s.sheen=0.;s.rough=.7;int m=int(vM+.5);vec3 r=vR;vec3 n0=N;
  float weave=texture2D(tNoise,vR.xy*19.+vR.zz*13.).a;
  if(m==0){vec3 t=texture2D(tJac,vUv).rgb*2.-1.;t.xy*=1.35;N=nmap(N,vP,vUv,t);float ax=abs(r.x);
   // 切り替え: 肩と袖 / 胴 / 差し色のライン
@@ -73,7 +73,7 @@ export class Rider {
   constructor(scene, shadow, body, gear, tex) {
     this.meta = body.meta; this.bones = body.meta.bones; this.J = {}; for (const k in body.meta.joints) this.J[k] = v(...body.meta.joints[k]); this.P = {}; this.R = {}; for (const b of this.bones) { this.P[b] = v(); this.R[b] = new Q(); }
     this.B = this.bones.map(() => new M4()); const uB = { value: this.B }; this.col = Array.from({ length: 6 }, () => C(0)); this.uBoard = { value: 0 }; this.uSnowy = { value: 0 };
-    const un = { uB, tJac: { value: tex.jac }, tPan: { value: tex.pan }, uC: { value: this.col }, uBoard: this.uBoard, uSnowy: this.uSnowy };
+    const un = { uB, tJac: { value: tex.jac }, tPan: { value: tex.pan }, uC: { value: this.col }, uBoard: this.uBoard, uSnowy: this.uSnowy, uFP: this.uFP = { value: 0 }, uNk: { value: this.J.neck.y + .02 } };
     const m = mat(BV, RF, { uniforms: un, side: THREE.DoubleSide, defines: { SH_TAPS: 16, FLAP: '.0' } }), dm = depthMat(BV, DEPTH_F, { uniforms: { uB }, side: THREE.DoubleSide, defines: { FLAP: '.0' } });
     this.meshes = []; for (const k in body.geo) { const a = new THREE.Mesh(body.geo[k], m), b = new THREE.Mesh(body.geo[k], dm); a.frustumCulled = b.frustumCulled = false; scene.add(a); shadow.add(b); this.meshes.push(a, b); }
     const gd = depthMat(`void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`, DEPTH_F, { side: THREE.DoubleSide }), gm = b => mat(GV, GF, { uniforms: { uC: { value: this.col }, uBoard: { value: b } }, side: THREE.DoubleSide });
@@ -145,12 +145,14 @@ export class Rider {
     for (const L of ['L', 'R']) {
       const sg = L === 'L' ? 1 : -1; const sh = 'shoulder' + L, sp = J[sh].clone().sub(J.spine3).applyQuaternion(cq).add(cp); this.set(sh, sp, cq); const up_ = J['uarm' + L].clone().sub(J[sh]).applyQuaternion(cq).add(sp); let h, hint;
       if (brd) { const F = v(-.20 - .06 * heel - .08 * s.air, -.25 + s.air * .14 + .06 * heel + .02 * s.tuck, .50 - .06 * s.tuck), K = v(-.15 - .10 * heel, -.32 + s.air * .22 + .12 * heel - .04 * toe, .43 + .06 * s.air + .04 * toe); h = L === 'L' ? F.lerp(K, w) : K.lerp(F, w); h.z *= sg; h.y += sw * 1.5; air(h, sg, .30); h.applyAxisAngle(Y, lead_); h.applyAxisAngle(Z, roll * .4); h.add(cp); grip(h, L, sg); hint = v(.55, -.45, sg * .40); }
-      else { const pl = Math.max(0, sg * s.twist) * .10; h = v(sg * (.36 + .05 * Math.sin(t * 1.3 + sg) + .05 * Math.abs(s.lean) + s.air * .22 - s.tuck * .27), -.33 + sw + sg * .05 * Math.sin(t * 1.9) + pl + s.air * .16 + s.tuck * .13, .40 - .05 * s.air + .10 * s.tuck).applyQuaternion(new Q().setFromAxisAngle(Z, roll * .4)).add(cp); { const o = Math.max(0, sg * s.sh); h.lerp(v(sg * (.50 + .08 * o), -.30 + .06 * o + sw * 2, .26 - .26 * o).applyQuaternion(new Q().setFromAxisAngle(Z, roll * .4)).add(cp), w * (1 - .6 * s.tuck)); } h.y -= .02; h.sub(cp); air(h, sg, .22); h.applyAxisAngle(Y, lead_); h.add(cp); grip(h, L, sg); hint = v(sg * .9, -.35, -.5); }
+      else { const pl = Math.max(0, sg * s.twist) * .10; h = v(sg * (.36 + .05 * Math.sin(t * 1.3 + sg) + .05 * Math.abs(s.lean) + s.air * .22 - s.tuck * .27), -.33 + sw + sg * .05 * Math.sin(t * 1.9) + pl + s.air * .16 + s.tuck * .13, .40 - .05 * s.air + .10 * s.tuck).applyQuaternion(new Q().setFromAxisAngle(Z, roll * .4)).add(cp); { const o = Math.max(0, sg * s.sh); h.lerp(v(sg * (.50 + .08 * o), -.30 + .06 * o + sw * 2, .26 - .26 * o).applyQuaternion(new Q().setFromAxisAngle(Z, roll * .4)).add(cp), w * (1 - .6 * s.tuck)); } { const e = (st.eye || 0) * (1 - w) * (1 - s.tuck * .6); h.y += .16 * e - .02; h.z += .10 * e; } h.sub(cp); air(h, sg, .22); h.applyAxisAngle(Y, lead_); h.add(cp); grip(h, L, sg); hint = v(sg * .9, -.35, -.5); }
       const hq = new Q(); this.ik('uarm' + L, 'farm' + L, 'hand' + L, up_, h, hint, v(sg * .25, 0, -1), null); this.hand[L].copy(this.P['hand' + L]);
       if (!brd) { const dir = v(sg * (.20 + .25 * s.air) + s.lean * .1, -.62 + s.tuck * .50 + s.air * .1, (-.62 - .4 * s.tuck) * (1 - w) + .30 * w).normalize(); const q = new Q().setFromUnitVectors(v(0, -1, 0), dir); this.gm['pole' + L] = [this.P['hand' + L].clone().addScaledVector(this.P['hand' + L].clone().sub(this.P['farm' + L]).normalize(), .055), q]; }
     }
     if (brd) this.gm.board = [v(0, lift + s.pop * .05, 0).add(bo || v(0, 0, 0)), this.bp]; this.gap = hands.map(L => +this.P['hand' + L].distanceTo(hold[L]).toFixed(3));
   }
+  /** 目の位置(ワールド) */
+  eye(o) { return o.set(0, .10, 0).applyQuaternion(this.R.head).add(this.P.head).applyMatrix4(this.root); }
   apply(root) { // root: ローカル → ワールド
     this.root.copy(root); const m = new M4(), t = new M4(), one = v(1, 1, 1); this.bones.forEach((b, i) => { const j = this.J[b]; m.compose(this.P[b], this.R[b], one).multiply(t.makeTranslation(-j.x, -j.y, -j.z)); this.B[i].multiplyMatrices(root, m); });
     for (const k in this.gm) { m.compose(this.gm[k][0], this.gm[k][1], one).premultiply(root); this.gear[k].forEach(o => { o.matrix.copy(m); o.matrixWorld.copy(m); }); }
