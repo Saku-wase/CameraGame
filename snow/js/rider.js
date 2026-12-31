@@ -81,7 +81,7 @@ export class Rider {
     this.gear = { skiL: mk(gear.geo.ski, 0), skiR: mk(gear.geo.ski, 0), poleL: mk(gear.geo.pole, -1), poleR: mk(gear.geo.pole, -1), board: mk(gear.geo.board, 1) };
     this.root = new M4(); this.setMode('ski'); this.s = { sw: 0, side: 1, sh: 1, crouch: .2, cv: 0, lean: 0, twist: 0, air: 0, tuck: 0, grab: 0, arm: 0, brake: 0, bump: 0, spn: 0, flp: 0, opn: 0, wnd: 0, pop: 0, imp: 0, wob: 0, tk: 0, twk: 0, gk: null, gf: 0 }; this.hand = { L: v(), R: v() };
   }
-  setMode(m) { this.mode = m; STYLE[m].forEach((h, i) => this.col[i].set(h)); this.uBoard.value = m === 'board' ? 1 : 0; const b = m === 'board'; for (const k in this.gear) this.gear[k].forEach(o => o.visible = (k === 'board') === b); }
+  setMode(m, st) { this.mode = m; (st || STYLE[m]).forEach((h, i) => this.col[i].set(h)); this.uBoard.value = m === 'board' ? 1 : 0; const b = m === 'board'; for (const k in this.gear) this.gear[k].forEach(o => o.visible = (k === 'board') === b); }
   show(on) { this.meshes.forEach(m => m.visible = on); for (const k in this.gear) this.gear[k].forEach(o => o.visible = on && (k === 'board') === (this.mode === 'board')); }
   set(b, p, q) { this.P[b].copy(p); this.R[b].copy(q); }
   // 2 関節 IK。rest 姿勢の骨の向き → 目標の向き
