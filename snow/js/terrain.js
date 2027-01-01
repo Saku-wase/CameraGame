@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U, mat } from './shaders.js';
 import { W, height } from './world.js';
+import { ROADS } from './land.js';
 const G = 32, S0 = 4, LV = 13, MAX = 640, RK = 2.2;
 const VS = /* glsl */`
 attribute vec4 aNode; uniform float uG; uniform sampler2D tTrail; uniform vec4 uTrailC; uniform vec3 uLodC; uniform float uRut; varying vec3 vP;
@@ -10,7 +11,7 @@ void main(){vec2 g=position.xz;float s=aNode.z,rg=s*${RK.toFixed(1)};vec2 w=aNod
  float dr=length(w-uCam.xz);if(dr<22.){vec2 q=w/uTrailC.z;vec4 t=texture2D(tTrail,q);h+=uRut*(-.085*t.r+.03*t.g)*smoothstep(9.,4.,dr);}
  vP=vec3(w.x,h,w.y);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 const FS = /* glsl */`
-uniform sampler2D tSnow,tRockD,tRockN,tTrail,tCx; uniform vec4 uTrailC; varying vec3 vP;
+uniform vec4 uRoad[2]; uniform sampler2D tSnow,tRockD,tRockN,tTrail,tCx; uniform vec4 uTrailC; varying vec3 vP;
 float caus(vec2 p){float t=uTime*.9;vec2 a=p*.11+vec2(t*.021,t*.013),b=p*.13-vec2(t*.017,-t*.019)+.4;vec2 w=vec2(texture2D(tNoise,p*.05+t*.01).r,texture2D(tNoise,p*.05+.5-t*.012).r)*.10;
  float x=texture2D(tNoise,a+w).b,y=texture2D(tNoise,b-w).b;float m=min(x,y);return pow(m*1.32,4.5)*2.2;}
 void main(){
@@ -73,6 +74,8 @@ void main(){
  // ---- 氷の床(洞窟)と水中のコースティクス
  float ice=max(cave*(1.-smoothstep(.43,.55,n1.g*.75+n2.g*.32)),mv*.95);
  if(ice>.01){vec3 R=reflect(-V,normalize(mix(N,Ns,.25)));c=mix(c,vec3(.10,.30,.40)*(amb*2.2+uSunCol*sun*sat(nl))+mix(skyBase(R),vec3(.05,.19,.30),.85)*(.08+.9*pow(1.-nv,4.)),ice*.85);}
+ // ---- 車道: 濡れた舗装、中央線、横断歩道、わだちの雪
+ for(int i=0;i<2;i++){vec4 r=uRoad[i];float xx=P.x-r.y,z0=-P.z-r.x;if(abs(xx)<r.z&&abs(z0)<12.){float e=z0-5.*sin(xx/34.);float k=smoothstep(.3,-.3,abs(e)-4.0-(n1.g-.5)*1.5-(n2.g-.5)*.9);if(k>0.){float ln=step(abs(e),.075)*step(.45,fract(xx/5.));float cw=step(abs(xx),3.)*step(fract(e+.25),.5)*step(abs(e),3.3);vec3 a=mix(vec3(.030,.033,.040)*(.65+.7*n2.g),vec3(.62),max(ln,cw)*(.55+.45*smoothstep(.35,.5,n2.r)));float ru=smoothstep(.55,.2,abs(abs(abs(e)-2.)-.8));float sl=smoothstep(.50,.66,n1.g*.55+n2.g*.5-ru*.10);a=mix(a,vec3(.66,.70,.76),max(sl*.75,tr*.55));vec3 R=reflect(-V,normalize(mix(Ng,Ns,.12)));vec3 q=a*(uSunCol*sun*sat(dot(Ng,uSunDir)+.03)+amb)+skyBase(R)*(1.-sl)*(.03+.5*pow(1.-nv,5.))*open;c=mix(c,q,k);}}}
  if(P.y<uWater&&-P.z>1700.&&-P.z<2026.){float dp=uWater-P.y;float k=caus(P.xz+P.y*.4);vec3 ab=exp(-dp*vec3(1.5,.46,.30)*(1.+1./max(V.y,.12)*.5));vec3 bed=vec3(.22,.26,.26)*(.65+.5*n2.g);c=bed*(uSunCol*max(sun,.12)*(.20+k*.38)+skyAmb(vec3(0.,1.,0.))*open)*ab+vec3(.008,.060,.082)*(1.-ab)*(open+.25);}
  gl_FragColor=vec4(finish(c,P),1.);}`;
 export class Terrain {
@@ -83,7 +86,7 @@ export class Terrain {
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix);
     this.buf = new Float32Array(MAX * 4); this.att = new THREE.InstancedBufferAttribute(this.buf, 4); this.att.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aNode', this.att);
     this.lodC = { value: new THREE.Vector3() };
-    this.mesh = new THREE.Mesh(g, mat(VS, FS, { uniforms: { uG: { value: G }, uLodC: this.lodC } })); this.mesh.frustumCulled = false; this.geo = g;
+    this.mesh = new THREE.Mesh(g, mat(VS, FS, { uniforms: { uG: { value: G }, uLodC: this.lodC, uRoad: { value: ROADS.map(r => new THREE.Vector4(r.d, r.x, r.h + 8, 0)) } } })); this.mesh.frustumCulled = false; this.geo = g;
     this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.box = new THREE.Box3(); this.mm = new Map();
   }
   range(x, z, s) { // ノードの高さ範囲(キャッシュ)

@@ -20,10 +20,22 @@ function carve(x, d, o) {
 /** 青氷の濃さ 0〜1。島のように固まり、あいだに雪の筋が残る */
 function iceK(x, d) { const S = SEC.find(s => s[0] === 'ice'), k = ss(S[1] - 8, S[1] + 8, d) * (1 - ss(S[2] - 8, S[2] + 8, d)); if (!k) return 0; const u = x - cx(d), q = Math.sin(u * .17 + d * .05) + Math.sin(d * .11 - u * .09 + 2) * .8 + Math.sin(u * .31 + d * .19) * .35; return k * ss(-.25, .15, q) * (1 - ss(.8, 1, Math.abs(u) / width(d))); }
 export const iceAt = (x, d) => { const m = W.m, u = (x - m.x0) / m.cell, v = (d - m.d0) / m.cell, i = u | 0, j = v | 0, f = u - i, g = v - j, A = (a, b) => W.auxL[((j + b) * m.nx + i + a) * 4 + 3]; return ((A(0, 0) * (1 - f) + A(1, 0) * f) * (1 - g) + (A(0, 1) * (1 - f) + A(1, 1) * f) * g) / 255; };
+/** コースを横切る車道 {d, h: 中心から端まで}。中心線は roadD(r, x) */
+export const ROADS = [{ d: 791, h: 92 }, { d: 2583, h: 96 }];
+/** 雪の下を流れる沢 [d, 深さ]。飛び越えるか、木橋を渡る */
+export const CREEKS = [[323, 3.6], [1396, 3.4], [2404, 4.0]];
+export const roadD = (r, x) => r.d + 5 * Math.sin((x - r.x) / 34), creekD = (c, x) => c[0] + 2.4 * Math.sin((x - cx(c[0])) * .11 + c[0]) + .8 * Math.sin(x * .37);
+function cut(L, A, hit, dh) {
+  const m = W.m, n = m.nx, c = m.cell, each = (d0, d1, x0, x1, f) => { for (let j = Math.round((d0 - m.d0) / c); j <= (d1 - m.d0) / c; j++) for (let i = Math.max(3, Math.round((x0 - m.x0) / c)); i < Math.min(n - 3, (x1 - m.x0) / c); i++) f(j * n + i, m.x0 + i * c, m.d0 + j * c); }, put = (q, h) => { dh[q] += h - L[q]; L[q] = h; hit[q] = 1; };
+  for (const r of ROADS) { r.x = cx(r.d); const N = Math.ceil(r.h + 24), H = [], S = []; for (let i = -N; i <= N; i++) H.push(height(r.x + i, -roadD(r, r.x + i))); for (let i = 0; i < H.length; i++) { let s = 0, k = 0; for (let e = -14; e <= 14; e++) { const w = 15 - Math.abs(e); s += H[Math.min(H.length - 1, Math.max(0, i + e))] * w; k += w; } S.push(s / k); } r.y = x => { const t = Math.min(H.length - 1.01, Math.max(0, x - r.x + N)), i = t | 0; return S[i] + (S[i + 1] - S[i]) * (t - i); };
+    each(r.d - 18, r.d + 18, r.x - r.h - 10, r.x + r.h + 10, (q, x, d) => { const e = Math.abs(d - roadD(r, x)), k = (1 - ss(4.9, 10, e)) * (1 - ss(r.h, r.h + 9, Math.abs(x - r.x))); if (k > 0) put(q, L[q] + (r.y(x) - L[q]) * k); }); }
+  for (const k of CREEKS) { const X = cx(k[0]), w = width(k[0]) * .95; each(k[0] - 12, k[0] + 12, X - w, X + w, (q, x, d) => { const e = Math.abs(d - creekD(k, x)), g = (1 - ss(1.5, 4.2, e)) * (1 - ss(w * .8, w, Math.abs(x - X))); if (g > .01) { put(q, L[q] - k[1] * g); A[q * 4 + 2] *= 1 - ss(.15, .5, g); } }); }
+}
 export function shapeLand() {
   const m = W.m, L = W.loc, A = W.auxL, n = m.nx, c = m.cell, hit = new Uint8Array(L.length), dh = new Float32Array(L.length), o = {};
   for (let i = 3; i < A.length; i += 4) A[i] = 0;
   const J = d => Math.round((d - m.d0) / c); for (let j = J(60); j < J(2760); j++) { const d = m.d0 + j * c, i0 = Math.max(2, Math.floor((cx(d) - 62 - m.x0) / c)); for (let i = i0; i < i0 + 62 && i < n - 2; i++) { const x = m.x0 + i * c, q = j * n + i, h = carve(x, d, o), ic = iceK(x, d); if (ic) A[q * 4 + 3] = 255 * ic; if (Math.abs(h) < .004) continue; L[q] += h; dh[q] = h; hit[q] = 1; if (o.rock) A[q * 4 + 2] *= 1 - o.rock; } }
+  cut(L, A, hit, dh);
   // 日陰(太陽の方位の地平角)と、くぼみの暗さを作り直す
   const sx = Math.sin(m.az), sd = Math.cos(m.az); for (let j = J(40); j < J(2760); j++) for (let i = 40; i < n - 40; i++) {
     const q = j * n + i; let near = hit[q]; if (!near) for (let s = 4; s < 40 && !near; s += 6) near = hit[Math.round(j + sd * s / c) * n + Math.round(i + sx * s / c)]; if (!near) continue;

@@ -159,6 +159,7 @@ export function village(scene, shadow, geo, person) {
   const put = (g, x, z, r, s = 1, dy = 0) => { for (const [sc, ma] of [[scene, m], [shadow, dm]]) { const e = new THREE.Mesh(g, ma); e.position.set(x, height(x, z) + dy, z); e.rotation.y = r; e.scale.setScalar(s); e.updateMatrixWorld(); sc.add(e); if (-z > W.m.finish - 200) CULL.push(e); } };
   const F = W.m.finish; put(geo.gate, cx(F), -F, 0, 1.35); crowd(scene, shadow, F, person);
   for (const [dd, u, r, s] of [[34, -31, .75, 1.35], [40, 31, -.7, 1.3], [66, -27, .35, 1.2], [74, 26, -.4, 1.35], [98, 1, .02, 1.7], [-8, 47, -1.1, 1.2], [-2, -49, 1.0, 1.25], [96, -40, .3, 1.3], [104, 42, -.2, 1.3], [-60, 52, -1.2, 1.15], [-72, -54, 1.25, 1.2], [-1010, 66, -.9, .8]]) put(geo.lodge, cx(F + dd) + u, -(F + dd), r, s, -.25);
+  return (x, d, r) => put(geo.lodge, x, -d, r, 1.25, -.5);
 }
 // ゴール前の観客・防護ネット・のぼり、コース脇の竹ポール
 export function inst(scene, shadow, g, A, n, vsBody, col, uni = {}) {
@@ -199,6 +200,7 @@ export function park(scene, shadow, R) {
     const rx = -r.tz, rz = r.tx, at = (s, l, dy) => [r.x0 + r.tx * s + rx * l, r.y(s) + dy, r.z0 + r.tz * s + rz * l], n = Math.ceil(r.L / .7), ln = (l, dy) => Array.from({ length: n + 1 }, (_, i) => at(i / n * r.L, l, dy)), c = (r.c || 0) * 10, R_ = [rx, 0, rz], U_ = [0, 1, 0], F_ = [r.tx, 0, r.tz], neg = a => a.map(v => -v);
     if (r.t === 'log') { tube(ln(0, -r.w), r.w, 0, 4, 12); for (const s of [0, r.L]) { const o = P.length / 3, p = at(s, 0, -r.w), f = s ? F_ : neg(F_); vert(p, f, [0, 0], 5); for (let j = 0; j <= 12; j++) { const t = j / 12 * 6.2832; vert([p[0] + rx * Math.cos(t) * r.w, p[1] + Math.sin(t) * r.w, p[2] + rz * Math.cos(t) * r.w], f, [1, j / 12], 5); if (j) I.push(o, o + j, o + j + 1); } } }
     else if (r.w > .3) { const H = .34; for (let i = 0; i < n; i++) { const a = i / n * r.L, b = (i + 1) / n * r.L, u = [a, 0, b, 1]; quad(at(a, -r.w, 0), at(b, -r.w, 0), at(b, r.w, 0), at(a, r.w, 0), U_, 2 + c, u); for (const g of [-1, 1]) quad(at(a, g * r.w, -H), at(b, g * r.w, -H), at(b, g * r.w, 0), at(a, g * r.w, 0), R_.map(v => v * g), 1 + c, u); } for (const g of [-1, 1]) tube(ln(g * r.w, -.005), .032, 0, 0, 6); for (const [s, f] of [[0, neg(F_)], [r.L, F_]]) quad(at(s, -r.w, -H), at(s, r.w, -H), at(s, r.w, 0), at(s, -r.w, 0), f, 1 + c, [0, 0, .8, 1]); }
+    else if (r.t === 'pipe') { tube(ln(0, -.2), .2, 0, 0, 14); for (let s = 0; s <= r.L; s += r.L / 5) tube([at(s - .09, 0, -.2), at(s + .09, 0, -.2)], .27, 0, 0, 14); }
     else { tube(ln(0, -.07), .07, 0, 1 + c, 10); tube(ln(0, -.30), .03, 0, 0, 6); }
     // 脚: 雪面まで
     for (let s = .8; s < r.L; s += r.t === 'log' ? 5.4 : 3.6) for (const g of r.w > .3 ? [-.7, .7] : [0]) { const p = at(s, g * r.w, r.w > .3 ? -.3 : -.1), y = r.g(s) - .4; if (p[1] - y > .15) tube([p, [p[0], y, p[2]]], r.t === 'log' ? .11 : .04, 0, r.t === 'log' ? 4 : 0, 7); }
