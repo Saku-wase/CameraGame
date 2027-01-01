@@ -3,13 +3,14 @@ import * as THREE from 'three';
 export const U = {
   uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSunDir: { value: new THREE.Vector3(0, .1, -1) }, uSunCol: { value: new THREE.Color() }, uSunTan: { value: .1 },
   uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uMist: { value: 1 },
-  tLoc: { value: null }, tFar: { value: null }, tAuxL: { value: null }, tAuxF: { value: null }, tNoise: { value: null }, tSnow: { value: null }, tRockD: { value: null }, tRockN: { value: null }, tTrail: { value: null }, tBranch: { value: null },
+  tLoc: { value: null }, tFar: { value: null }, tAuxL: { value: null }, tAuxF: { value: null }, tNoise: { value: null }, tSnow: { value: null }, tRockD: { value: null }, tRockN: { value: null }, tTrail: { value: null }, tBranch: { value: null }, tMat: { value: null },
   uL: { value: new THREE.Vector4() }, uF: { value: new THREE.Vector4() }, uWater: { value: 0 },
   tSh0: { value: null }, tSh1: { value: null }, tShR0: { value: null }, uSM0: { value: new THREE.Matrix4() }, uSM1: { value: new THREE.Matrix4() }, uShSize: { value: new THREE.Vector4(1, 1, 1, 1) },
   uCaveCx: { value: new Float32Array(17) }, uHoles: { value: [] }, uFogIn: { value: 0 }, uRider: { value: new THREE.Vector3() }, uClipY: { value: -1e5 }, uTrailC: { value: new THREE.Vector4(0, 0, 48, 0) }, tCx: { value: null }, uRut: { value: 0 }, uWk: { value: new THREE.Vector3(0, -1, 0) },
 };
 export const COMMON = /* glsl */`
-precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
+precision highp float; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray;
+uniform sampler2DArray tMat;
 uniform float uTime,uSunTan,uWater,uFogIn,uMist,uClipY; uniform vec3 uCam,uSunDir,uSunCol,uZen,uHor,uGlow,uRider;
 uniform sampler2D tLoc,tFar,tAuxL,tAuxF,tNoise; uniform vec4 uL,uF; // x0,d0,cell
 uniform float uCaveCx[17]; uniform vec4 uHoles[3];
@@ -72,6 +73,10 @@ float cascade(vec3 P,vec3 N,vec2 fc){float a=ign(fc)*6.2832;
 float sunVis(vec3 P,vec3 N,vec3 aux,vec2 fc){float h=smoothstep(-.012,.022,uSunTan-aux.r);return h<.01?0.:h*cascade(P,N,fc);}
 `;
 export const LIGHT = /* glsl */`
+// 写真から作った質感の配列 (rgb 色, a 高さ)。0 樹皮 1 板 2 落ち葉の地面 3 舗装 4 地衣類の岩
+vec4 tx(vec2 u,float l){return texture(tMat,vec3(u,l));}
+// 高さ h(m) から凹凸をつける。余分な読み出しは要らない
+vec3 bumpN(vec3 N,vec3 P,float h){vec3 a=dFdx(P),b=dFdy(P),r=cross(b,N),q=cross(N,a);float d=dot(a,r);vec3 g=sign(d)*(dFdx(h)*r+dFdy(h)*q);return normalize(abs(d)*N-g+1e-9*N);}
 float ggx(float nh,float a){float a2=a*a,d=nh*nh*(a2-1.)+1.;return a2/(PI*d*d);}
 float smithV(float nv,float nl,float a){float k=a*.5;return .25/((nv*(1.-k)+k)*(nl*(1.-k)+k));}
 struct Surf{vec3 P,N,V,alb;float rough,metal,ao,sss,coat,sheen;vec3 sssCol;};

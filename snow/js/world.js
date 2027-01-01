@@ -29,6 +29,12 @@ export async function loadTex(f, srgb, aniso = 8) {
   const t = new THREE.Texture(im); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.anisotropy = aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
 }
+/** 縦に n 枚並んだ色と高さの画像を、1 枚の配列テクスチャにまとめる */
+export async function loadMats(d, h, aniso = 8) {
+  const [a, b] = await Promise.all([d, h].map(async f => { const im = await createImageBitmap(await (await fetch(url(f))).blob()), c = new OffscreenCanvas(im.width, im.height).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); const r = c.getImageData(0, 0, im.width, im.height); im.close(); return r; }));
+  const w = a.width, o = new Uint8Array(a.data.buffer); for (let i = 3; i < o.length; i += 4) o[i] = b.data[i - 1]; const t = new THREE.DataArrayTexture(o, w, w, a.height / w);
+  t.format = THREE.RGBAFormat; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
+}
 const ftex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; return t; };
 const btex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 
@@ -46,7 +52,7 @@ const lut = (a, d) => { d = Math.min(Math.max(d / 10, 0), a.length - 1.001); con
 export const cx = d => lut(W.m.cx, d), width = d => lut(W.m.w, d);
 const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** 決まった場所の範囲 [始まり, 終わり]。洞窟・湖・氷壁は元の地形データから SHIFT m 手前に移してある */
-export const SHIFT = 170, CAVE = [1480, 1636], LAKE = [1530, 1870], WALL = [1846, 2020], PARK_D = [2380, 2660], TOWN = [2660, 2900], FINISH = 2900;
+export const SHIFT = 170, CAVE = [1480, 1636], LAKE = [1530, 1694], WOODS = [1706, 1930], WALL = [1936, 2020], PARK_D = [2380, 2660], TOWN = [2660, 2900], FINISH = 2900;
 // 一本道の区間 [種類, 始まり, 終わり]。way(d) の線(中心線からの横位置)が滑る道になる
 export const SEC = [['ridge', 80, 215], ['gorge', 1125, 1290]];
 /** 分かれ道。広い斜面の中央は開けた雪面で、左右に難しいラインがある。d: [分かれる所, 道になる所, 終わる所, 合流する所] u: 中心線からの横位置 lv: 難しさ k: 雪の抵抗の倍率(中央は新雪で重く、難しい道ほど速い) */
@@ -56,9 +62,11 @@ export const LANE = [
   { t: 'rock', k: .68, d: [1995, 2085, 2240, 2330], u: -36, n: '岩場の近道', lv: 3 }, { t: 'bank', k: .82, d: [1995, 2085, 2240, 2330], u: 36, n: 'ビッグバンク', lv: 1 },
   { t: 'rail', k: .72, d: [2388, 2430, 2605, 2655], u: -17, n: 'レールの列', lv: 2 }, { t: 'jump', k: .8, d: [2388, 2430, 2605, 2655], u: 17, n: 'ジャンプ台の列', lv: 2 },
   { t: 'roof', k: .62, d: [2650, 2702, 2822, 2878], u: -20, n: '屋根づたい', lv: 3 }, { t: 'alley', k: .66, d: [2650, 2702, 2822, 2878], u: 20, n: '路地と階段', lv: 2 },
+  // 深い森。番号が変わらないように最後に足す
+  { t: 'trunk', k: .72, d: [1708, 1756, 1878, 1926], u: -25, n: '大倒木の橋', lv: 3 }, { t: 'brook', k: .76, d: [1708, 1756, 1878, 1926], u: 25, n: '谷川の溝', lv: 2 },
 ];
 // 道の曲がり方: [振れ幅, 波の長さ(rad あたり m), ゆるい揺れの幅]
-export const WAVE = { ridge: [7, 30, 0], gorge: [7, 21, 0], wood: [6, 17, 0], pipe: [4, 27, 0], step: [2, 30, 0], rock: [6, 16, 0], bank: [9, 22, 0] };
+export const WAVE = { ridge: [7, 30, 0], gorge: [7, 21, 0], wood: [6, 17, 0], pipe: [4, 27, 0], step: [2, 30, 0], rock: [6, 16, 0], bank: [9, 22, 0], brook: [4, 19, 0] };
 /** 木や岩をかわして進む種類 */
 const TIGHT = { wood: 1, rock: 1, gorge: 1 };
 /** i 番の分かれ道の、中心線からの横位置 */

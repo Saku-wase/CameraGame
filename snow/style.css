@@ -75,3 +75,6 @@ body.t #back{bottom:2%}body.t.race #bl{top:auto;bottom:8px;left:50%;transform:tr
 .pp.gapn{color:#ff9be0;font-size:clamp(22px,2.7vw,40px);font-style:italic}
 #crashT{position:absolute;left:0;right:0;top:24%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 20px 18px;background:linear-gradient(90deg,transparent,rgba(10,22,40,.66) 28% 72%,transparent);visibility:hidden;opacity:0;transition:opacity .2s;text-align:center}#crashT.on{visibility:visible;opacity:1}#crashT i{font-style:normal;font-weight:700;color:#ff8d7a;font-size:clamp(14px,1.3vw,19px)}#crashT b{font-weight:800;font-size:clamp(26px,3vw,44px);line-height:1.15}#crashT span{font-size:clamp(13px,1.15vw,17px)}
 body.t #live{left:54%;top:36%}@media (max-width:700px) and (orientation:portrait){#live{left:56%}#tr{gap:4px}}
+#swp{position:absolute;left:50%;top:62%;width:74px;height:74px;margin:-37px;opacity:0;pointer-events:none}#swp svg{width:100%;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 5px #0008)}#swp[data-d=l]{--a:180deg}#swp[data-d=u]{--a:-90deg}#swp[data-d=d]{--a:90deg}#swp.on{animation:swp .42s ease-out}
+@keyframes swp{0%{opacity:0;transform:rotate(var(--a,0deg)) translateX(-34px)}30%{opacity:.85}100%{opacity:0;transform:rotate(var(--a,0deg)) translateX(56px)}}
+html,body{overscroll-behavior:none}

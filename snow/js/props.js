@@ -18,7 +18,7 @@ const TREE_F = /* glsl */`
 uniform sampler2D tBranch; varying vec3 vP,vN; varying vec4 vC; varying vec2 vUv; varying float vFade;uniform vec2 uFadeR;${TREE_LIT}
 void main(){if(vP.y<uClipY)discard;float dc=distance(vP,uCam);float th=ign(gl_FragCoord.xy);if(uFadeR.x>0.&&dc<uFadeR.x+12.)th=1.-th;if(vFade*smoothstep(.9,1.7,dc)<th+.002)discard;
  vec3 V=normalize(uCam-vP),N=normalize(vN);vec3 alb;float snow=0.,al=1.,wood=0.;vec4 n=texture2D(tNoise,vP.xz*.31+vP.y*.17);
- if(vC.r<.2){alb=mix(vec3(.13,.095,.075),vec3(.24,.19,.155),texture2D(tNoise,vec2(vUv.x*2.,vUv.y*.4)).g*1.3-.2);snow=smoothstep(.55,.75,n.r*.5+.35*dot(N.xz,vec2(.6,-.5))+.1);wood=1.;}
+ if(vC.r<.2){vec4 t=tx(vec2(vUv.x*3.,vP.y*.55),0.);alb=t.rgb*1.25;if(dc<30.)N=bumpN(N,vP,t.a*.05);snow=smoothstep(.55,.75,n.r*.5+.35*dot(N.xz,vec2(.6,-.5))+.1);wood=1.;}
  else if(vC.r<.6){vec4 t=texture2D(tBranch,vUv);al=t.a;vec2 w=fwidth(vUv)*1024.;al=sat((al-.38)/max(fwidth(al),.0001)+.5);if(al<.08)discard;alb=t.rgb*mix(.75,1.2,vC.a);if(!gl_FrontFacing)N=normalize(N*vec3(-1.,1.,-1.)+vec3(0.,.3,0.));snow=smoothstep(.42,.66,n.g*.8+.22*N.y)*.72;}
  else {alb=vec3(1.);snow=1.;vec3 b=vec3(texture2D(tNoise,vP.xz*.9).g-.5,0.,texture2D(tNoise,vP.zy*.9).g-.5);N=normalize(N+b*1.1);}
  gl_FragColor=vec4(finish(treeCol(vP,N,V,alb,snow,vC.g,gl_FragCoord.xy,wood),vP),al);}`;
@@ -134,7 +134,7 @@ export function cave(scene, shadow, geo, meta) {
   return g;
 }
 export function water(scene, refl, rm) {
-  const y = W.m.waterY, g = new THREE.PlaneGeometry(330, 290, 1, 1); g.rotateX(-Math.PI / 2); g.translate(cx(1730), y, -1712);
+  const y = W.m.waterY, g = new THREE.PlaneGeometry(330, 127, 1, 1); g.rotateX(-Math.PI / 2); g.translate(cx(1660), y, -1630.5);
   const m = new THREE.Mesh(g, mat(`varying vec3 vP; void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, WATER_F, { uniforms: { tRefl: { value: refl }, uRM: { value: rm } }, transparent: true, depthWrite: true })); m.renderOrder = 5; scene.add(m); return m;
 }
 
@@ -142,13 +142,13 @@ export function water(scene, refl, rm) {
 const BLD_V = `attribute float aMat; varying vec3 vP,vN,vO; varying float vM; void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vO=position;vN=normalize(mat3(modelMatrix)*normal);vM=aMat;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const BLD_F = /* glsl */`${TRI} uniform sampler2D tSign; varying vec3 vP,vN,vO; varying float vM; void main(){if(vP.y<uClipY)discard;vec3 N=normalize(vN),V=normalize(uCam-vP),N0=N;int m=int(vM+.5);vec3 aux=auxAt(vP.xz);aux.r=min(aux.r,uSunTan-.02);Surf s;s.P=vP;s.V=V;s.metal=0.;s.ao=mix(.5,1.,sat(vO.y*.7+.2));s.sss=0.;s.sssCol=vec3(0.);s.coat=0.;s.sheen=0.;vec3 em=vec3(0.);
  vec4 n=texture2D(tNoise,vec2(vO.x*.11+vO.z*.07,vO.y*.9)),n2=texture2D(tNoise,vO.xz*.21+vO.y*.13);
- if(m==0){s.alb=mix(vec3(.17,.085,.04),vec3(.36,.21,.11),n.g);s.rough=.72;N=normalize(N+vec3(0.,(n.g-.5)*.5,0.));}
+ if(m==0){vec4 t=tx(vec2(vO.y*.62,(vO.x+vO.z)*.3),1.);s.alb=t.rgb*vec3(.95,.66,.44)*(.7+.5*n.g);s.rough=.72;N=bumpN(N,vP,t.a*.022);}
  else if(m==1){float r;s.alb=tri(vO,N,.5,r)*1.15;s.rough=.9;}
  else if(m==2){s.alb=vec3(.9,.925,.955);s.rough=.6;s.sss=.45;s.sssCol=vec3(.3,.45,.7);s.ao=1.;N=normalize(N+vec3(n2.r-.5,0.,n2.g-.5)*.35);}
  else if(m==3){s.alb=vec3(.02);s.rough=.06;s.coat=.6;em=vec3(1.,.50,.17)*(1.1+.9*n2.r);}
  else if(m==4){s.alb=vec3(.03);s.rough=.4;}
  else if(m==6){vec2 u=vec2(vO.x/23.+.5,(vO.y-6.775)/1.35);vec4 t=texture2D(tSign,vec2(N.z>0.?u.x:1.-u.x,u.y));s.alb=t.rgb;s.rough=.7;s.sss=.5;s.sssCol=vec3(.7);}
- else{s.alb=mix(vec3(.22,.135,.075),vec3(.42,.29,.18),n.g);s.rough=.7;}
+ else{vec4 t=tx(vec2(vO.x+vO.z,vO.y)*.6,1.);s.alb=t.rgb*vec3(1.,.8,.6)*(.75+.4*n.g);s.rough=.7;N=bumpN(N,vP,t.a*.015);}
  if(m!=2&&m!=3&&m!=6){float sn=smoothstep(.72,.9,N0.y+(n2.g-.5)*.3);s.alb=mix(s.alb,vec3(.9,.925,.955),sn*.9);}
  s.N=N;gl_FragColor=vec4(finish(shadeObj(s,sunVis(vP,N0,aux,gl_FragCoord.xy),aux)+em,vP),1.);}`;
 export function village(scene, shadow, geo, person) {
@@ -187,7 +187,7 @@ function crowd(scene, shadow, F, person) {
   const bg = merge([[new THREE.PlaneGeometry(.95, 3.5, 6, 12).translate(.52, 2.7, 0), 0], [C(.03, .04, 4.7).translate(0, 2.35, 0), 1]]), b = []; for (let d = F - 27; d < F + 6; d += 9) for (const s of [-1, 1]) { const x = cx(d) + s * (HW + .35); b.push(x, height(x, -d), -d, s); }
   inst(scene, shadow, bg, { iPos: new Float32Array(b) }, b.length / 4, `float k=p.x;p.z+=sin(k*3.-uTime*5.+iPos.z)*.16*k+sin(p.y*2.+uTime*3.)*.05*k;p.xz=rot(.5*iPos.w)*p.xz;n.xz=rot(.5*iPos.w)*n.xz;vC=vec3(mod(-iPos.z/9.,2.)>1.);`, `if(vM<.5){float st=step(.5,fract((vUv.x+vUv.y*3.2)*1.2));s.alb=vC.x>.5?mix(vec3(.93,.20,.03),vec3(.95,.55,.12),st*step(vUv.y,.35)):mix(vec3(.025,.06,.13),vec3(.90),st*step(vUv.y,.35));s.sss=.8;s.sssCol=vec3(1.,.6,.35);}else s.alb=vec3(.75);`);
   // コース脇の竹ポール: 近くを流れてスピードを伝える
-  const pg = merge([[C(.024, .034, 1.75, 7).translate(0, .72, 0), 0]]), c = []; CULL.poles = CULL.length; for (let d = 60; d < 2400; d += 17) { if (d > 1100 && d < 1900) continue; const w = Math.min(width(d) * .62, 13.5), m = 0, dg = Math.atan2(cx(d + 5) - cx(d - 5), 10); for (const s of [-1, 1]) { const x = cx(d) + m * .6 + s * (w + rn() * 1.6); c.push(x, height(x, -d), -d, (rn() - .5) * .22 + dg * 0); } }
+  const pg = merge([[C(.024, .034, 1.75, 7).translate(0, .72, 0), 0]]), c = []; CULL.poles = CULL.length; for (let d = 60; d < 2400; d += 17) { if (d > 1100 && d < 1980) continue; const w = Math.min(width(d) * .62, 13.5), m = 0, dg = Math.atan2(cx(d + 5) - cx(d - 5), 10); for (const s of [-1, 1]) { const x = cx(d) + m * .6 + s * (w + rn() * 1.6); c.push(x, height(x, -d), -d, (rn() - .5) * .22 + dg * 0); } }
   inst(scene, shadow, pg, { iPos: new Float32Array(c) }, c.length / 4, `p.x+=p.y*iPos.w;p.z+=p.y*iPos.w*.6;vC=vec3(p.y);`, `s.alb=mix(vec3(.48,.36,.17)*(.8+.2*step(.12,fract(vC.y*4.))),vec3(.95,.20,.03),step(1.22,vC.y));s.sss=.3;s.sssCol=vec3(1.,.5,.2);`);
 }
 // フリーライドの旗(2 本 1 組)。通過するとフローがたまる
@@ -220,7 +220,7 @@ export function park(scene, shadow, R) {
    else if(m==1){float st=step(.5,fract((vUv.x+vUv.y*.6)*.25));s.alb=mix(main_,vec3(.93,.50,.02),st*step(.18,vUv.y)*step(vUv.y,.82)*.95);s.rough=.42;s.coat=.4;}
    else if(m==2){float sc=smoothstep(.45,.75,texture2D(tNoise,vec2(vUv.x*.02,vUv.y*2.3)).g);s.alb=mix(vec3(.62,.66,.70),main_,step(abs(vUv.y-.5),.10));s.alb*=1.-.22*sc;s.rough=.3+.25*sc;s.coat=.5;}
    else if(m==3){s.alb=vec3(.90,.925,.955);s.rough=.62;s.sss=.45;s.sssCol=vec3(.35,.5,.75);vec4 a=texture2D(tNoise,vP.xz*.55),b=texture2D(tNoise,vP.xz*3.1);N=normalize(N+vec3(a.r-.5+.5*(b.g-.5),0.,a.g-.5+.5*(b.r-.5))*.55);}
-   else if(m==4){float gr=texture2D(tNoise,vec2(vUv.x*.08,vUv.y*2.)).g;s.alb=mix(vec3(.10,.062,.036),vec3(.34,.22,.13),gr);float sn=smoothstep(.50,.72,texture2D(tNoise,vP.xz*.45).g)*smoothstep(.55,.2,N.y)*step(0.,N.y);s.alb=mix(s.alb,vec3(.88),sn);s.rough=.75;N=normalize(N+vec3(0.,(gr-.5)*.7,0.));}
+   else if(m==4){float gr=texture2D(tNoise,vec2(vUv.x*.08,vUv.y*2.)).g;vec4 t=tx(vec2(vUv.y*2.,vUv.x*.7),0.);s.alb=t.rgb*(.7+.7*gr);N=bumpN(N,vP,t.a*.05);float sn=smoothstep(.50,.72,texture2D(tNoise,vP.xz*.45).g)*smoothstep(.55,.2,N.y)*step(0.,N.y);s.alb=mix(s.alb,vec3(.88),sn);s.rough=.8;}
    else if(m==5){s.alb=mix(vec3(.42,.28,.15),vec3(.60,.43,.25),step(.5,fract(vUv.x*7.)));s.rough=.8;}
    else if(m==6){s.alb=vec3(.05,.22,.72);s.rough=.6;if(nn.g<.34)discard;}
    else s.alb=texture2D(tSign,vUv).rgb;`, { tSign: { value: t } }); CULL.length = k0; // 丸太は上の斜面にもあるので常に描く
@@ -230,8 +230,8 @@ export function park(scene, shadow, R) {
 export function gates(scene, shadow) {
   // 一本道の旗と、分かれ道の旗。分かれ道では左・中央・右のどれを通っても得点になる(l: 分かれ道の番号、-1 は中央)
   const G = [], add = (d, u, h, l) => G.push({ d, x: cx(d) + u, h, z: -d, hit: 0, t: 0, ...(l === undefined ? {} : { l }) });
-  for (const [d, u] of [[62, 0], [120, 0], [195, 0], [716, 0], [1100, 0], [1180, 0], [1262, 0], [1345, 2], [1410, -2], [1462, 0], [1915, 4], [1975, -4], [2376, 0], [2882, 0]]) add(d, way(d) + u, inSec(d, 15) ? 2.9 : d > 1300 && d < 1500 ? 3.2 : 4.2);
-  for (const [a, b, D] of [[0, 1, [395, 470, 560]], [2, 3, [815, 925, 1020]], [4, 5, [2105, 2175, 2245]], [6, 7, [2450, 2548, 2640]], [8, 9, [2692, 2776, 2846]]]) D.forEach((d, i) => { add(d, (i - 1) * (d > 2380 ? 2 : 6), 4.2, -1); for (const l of [a, b]) add(d, laneU(l, d), LANE[l].t === 'wood' || LANE[l].t === 'rock' ? 2.9 : 3.6, l); });
+  for (const [d, u] of [[62, 0], [120, 0], [195, 0], [716, 0], [1100, 0], [1180, 0], [1262, 0], [1345, 2], [1410, -2], [1462, 0], [1704, 0], [1936, 0], [1985, -4], [2376, 0], [2882, 0]]) add(d, way(d) + u, inSec(d, 15) ? 2.9 : d > 1300 && d < 1500 ? 3.2 : 4.2);
+  for (const [a, b, D] of [[0, 1, [395, 470, 560]], [2, 3, [815, 925, 1020]], [4, 5, [2105, 2175, 2245]], [6, 7, [2450, 2548, 2640]], [8, 9, [2692, 2776, 2846]], [10, 11, [1758, 1822, 1886]]]) D.forEach((d, i) => { add(d, (i - 1) * (d > 2380 ? 2 : a === 10 ? -5 : 6), 4.2, -1); for (const l of [a, b]) add(d, laneU(l, d), LANE[l].t === 'wood' || LANE[l].t === 'rock' ? 2.9 : 3.6, l); });
   G.sort((a, b) => a.d - b.d);
   const pole = new THREE.CylinderGeometry(.022, .03, 2.5, 8); pole.translate(0, 1.0, 0); const cloth = new THREE.PlaneGeometry(.62, .92, 10, 8); cloth.translate(.335, 1.72, 0);
   const A = new Float32Array(G.length * 8), S = new Float32Array(G.length * 2); G.forEach((g, i) => { for (const s of [0, 1]) { const x = g.x + (s ? 1 : -1) * g.h; A.set([x, height(x, g.z), g.z, s ? 1 : -1], (i * 2 + s) * 4); } });
@@ -254,12 +254,12 @@ const TIGHT_ = { wood: 4.5, rock: 5, pipe: 14, step: 14, bank: 14, roof: 12 };
 // 旗の通り道とスタート地点の木を取り除く
 export function clearTrees(G) {
   const T = W.trees, F = W.m.finish, e = []; let q = 31; const rn = () => (q = q * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < T.length; i += 4) { const x = T[i], z = T[i + 2], d = -z, u = Math.abs(x - cx(d)), w = width(d); if (d < 60 && Math.abs(x) < 40 || nearRail(x, z, 5) || d > PARK_D[0] - 20 && u < 46 || d > F - 40 && d < F + 90 && u < 72) continue; if (u < w && d > 40 && d < F && (d > 1060 && d < 1950 ? u < w * .8 : !roomy(x, d))) continue;
+  for (let i = 0; i < T.length; i += 4) { const x = T[i], z = T[i + 2], d = -z, u = Math.abs(x - cx(d)), w = width(d); if (d < 60 && Math.abs(x) < 40 || nearRail(x, z, 5) || d > PARK_D[0] - 20 && u < 46 || d > F - 40 && d < F + 90 && u < 72) continue; if (u < w && d > 40 && d < F && (d > 1060 && d < 1704 ? u < w * .8 : !roomy(x, d))) continue;
     // 氷壁の下の斜面は、縁がなみなみになるように間引く
     if (d > 1910 && d < PARK_D[0]) { const s = Math.sign(x - cx(d)) * 1.7; if (u > 52 && u < w + 13 * Math.max(0, Math.sin(d / 21 + s) * .6 + Math.sin(d / 47 - s * 2) * .7)) continue; } e.push(T[i], T[i + 1], T[i + 2], T[i + 3]); }
   // 若木の群れ: 斜面のふちと、道どうしのあいだ
   for (let i = 0; i < 420; i++) { const d = i < 250 ? 230 + rn() * 830 : 1960 + rn() * 420, s = rn() < .5 ? -1 : 1, x = cx(d) + s * (17 + rn() * (width(d) - 15)), z = -d; if (!roomy(x, d, 1) || nearRail(x, z, 7) || G.some(g => Math.abs(z - g.z) < 24 && Math.abs(x - g.x) < g.h + 3)) continue; for (let c = 0, m = 1 + (rn() * 3 | 0); c < m; c++) { const a = x + s * rn() * 3, b = z + (rn() - .5) * 5, h = .16 + rn() * rn() * .5; e.push(a, height(a, b) - .08, b, h); } } W.trees = new Float32Array(e);
-  const R = W.rocks, o = []; for (let i = 0; i < R.length; i += 4) { const x = R[i], d = -R[i + 2], u = Math.abs(x - cx(d)) / width(d); if (d > PARK_D[0] - 20 && u < 1.05 || nearRail(x, -d, 7) || d > 1850 && d < 2000 && u < 1 || d > 20 && u < .9 && (d < 1060 || d > 1900) && !roomy(x, d, 1)) continue; if (u < .75 && G.some(g => Math.abs(d - g.d) < 22 && Math.abs(x - g.x) < g.h + 4)) continue; o.push(R[i], R[i + 1], R[i + 2], R[i + 3]); }
+  const R = W.rocks, o = []; for (let i = 0; i < R.length; i += 4) { const x = R[i], d = -R[i + 2], u = Math.abs(x - cx(d)) / width(d); if (d > PARK_D[0] - 20 && u < 1.05 || nearRail(x, -d, 7) || d > 1690 && d < 2000 && u < 1.1 || d > 20 && u < .9 && (d < 1060 || d > 1900) && !roomy(x, d, 1)) continue; if (u < .75 && G.some(g => Math.abs(d - g.d) < 22 && Math.abs(x - g.x) < g.h + 4)) continue; o.push(R[i], R[i + 1], R[i + 2], R[i + 3]); }
   // 道どうしのあいだの岩の群れ。開けた中央のふちを示す
   for (let d = 300, k = 0; d < 1060; d += 44 + rn() * 26, k++) { const s = k % 2 ? 1 : -1, x0 = cx(d) + s * (18.5 + rn() * 3); for (let c = 0, m = 2 + (rn() * 2 | 0); c < m; c++) { const x = x0 + s * c * (1 + rn()), z = -d - (rn() - .5) * 4, h = (c ? .7 : 1.6) + rn() * .9; if (!roomy(x, d, .5) || nearRail(x0, -d, 9) || Math.abs(d - 722) < 30) continue; o.push(x, Math.min(height(x, z), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => height(x + a * h * .85, z + b * h * .85) + h * .1)) + h * .2, z, h); } }
   W.rocks = new Float32Array(o); }

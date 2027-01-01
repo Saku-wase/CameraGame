@@ -13,7 +13,7 @@ export const RIVALS = [
   { n: 'トウマ', kind: 'ski', c: '#9be37a', st: ['#2f8a3c', '#1f2a22', '#c8f04a', '#2b3a2e', '#d8dcd4', '#2f8a3c'], pace: -.28, aggr: .4, trick: 1, wob: 1 },
 ];
 /** ライバルごとに得意な道(LANE の番号)。0 番手は真ん中を速く滑る */
-const PATHS = [[1, 5], [0, 2, 4, 7, 8], [1, 3, 5, 7, 9], [0, 3, 5, 6, 9], [2, 4, 6, 8]];
+const PATHS = [[1, 5, 11], [0, 2, 4, 7, 8, 10], [1, 3, 5, 7, 9], [0, 3, 5, 6, 9, 11], [2, 4, 6, 8, 10]];
 export const LEVEL = {
   rookie: { n: 'ルーキー', base: -3.0, rub: .9, boost: .12, aggr: .4, wob: 1, nerve: 0, dash: .2 },
   pro: { n: 'プロ', base: -.95, rub: .7, boost: .45, aggr: .8, wob: .5, nerve: .5, dash: .55 },
@@ -52,7 +52,7 @@ export class Race {
       const i = bot(S, { rail: false, trick: !!d.trick && L.base > -2, nerve: L.nerve, off, wide: false, br: PATHS[r.i % PATHS.length] }); i.steer = clamp(i.steer + Math.sin(this.t * 1.3 + r.i * 2) * .10 * L.wob * d.wob, -1, 1);
       // 横に並んだプレイヤーへ寄せる
       const gx = me.p.x - S.p.x, gz = S.p.z - me.p.z; if (r.cd <= 0 && S.on && me.on && Math.abs(gz) < 2.4 && Math.abs(gx) < 5 && Math.abs(gx) > .9 && D > 60) { r.cd = 6 + 10 * this.rn(); if (this.rn() < d.aggr * L.aggr) r.atk = .7; } if (r.atk > 0) { r.atk -= dt; if (S.on && (!inForest(D, 0, S.p.x) || Math.abs(gx) < 2)) i.steer = clamp(gx * .5, -1, 1); }
-      if (S.on && !inForest(D + 25, 25, S.p.x) && S.flow > .4 && Math.abs(i.steer) < .35 && this.rn() < dt * L.boost) i.boostHit = true; else if (!(D > 1480 && D < 1730)) i.boostHit = false; if (S.sw && S.on && S.onT > .4) i.grab = !S.gp;
+      if (S.on && !inForest(D + 25, 25, S.p.x) && S.flow > .4 && Math.abs(i.steer) < .35 && this.rn() < dt * L.boost) i.boostHit = true; else if (!(D > 1480 && D < 1700)) i.boostHit = false; if (S.sw && S.on && S.onT > .4) i.grab = !S.gp;
       // 速さの調整: 地力+差に応じた小さな補正。急に追いつく・待つことはない
       const gap = me.dist - S.dist; S.push = S.fin ? 0 : L.base + d.pace + clamp(gap / 90, -.6, 1) * L.rub; if (S.push < 0) S.push *= clamp((sp - 11) / 7, 0, 1); r.inp = i;
     }
@@ -69,9 +69,11 @@ export class Race {
     }
     for (const S of A) { S.draft = clamp((S.draft || 0) + (S.dN ? H / .5 : -H / .9), 0, 1); if (S.dN) { S.dT += H; if (S.on) S.addFlow(H * .13 * S.draft); } else if (S.draft <= 0) S.dT = 0; }
   }
+  /** 雪しぶき: すぐ後ろの相手の視界をふさぎ、速さを奪う */
+  blast(by) { const o = []; for (const r of this.R) { const S = r.S, z = S.p.z - by.p.z; if (z > .5 && z < 15 && Math.abs(S.p.x - by.p.x) < 3.4 && S.on && !S.inv && S.crash <= 0) { S.v.x *= .78; S.v.z *= .78; S.boost = 0; r.off = (this.rn() < .5 ? -1 : 1) * 4; r.offT = 2; o.push(r); } } return o; }
   /** by が of を横から押した */
   shove(by, of, nx, cl) {
-    if (of.hitT > 0 || of.inv || of.fin) return; of.hitT = 1.1; by.hitT = Math.max(by.hitT, .35); const bst = by.boost > 0, k = clamp(cl / 4, .5, 1.4) * (bst ? 1.5 : 1); of.v.x += Math.sign(nx) * 1.9 * k; of.lv += Math.sign(nx) * 3 * k;
+    if (of.hitT > 0 || of.inv || of.fin) return; of.hitT = 1.1; by.hitT = Math.max(by.hitT, .35); const bst = by.boost > 0 || by.dashT > 0, k = clamp(cl / 4, .5, 1.4) * (bst ? 1.5 : 1); of.v.x += Math.sign(nx) * 1.9 * k; of.lv += Math.sign(nx) * 3 * k;
     const s = of === this.me ? .955 : 1 - .11 * k; of.v.x *= s; of.v.z *= s; by.addFlow(.16); const down = bst && of !== this.me && of.on; if (down) of.wipe('体当たり', Math.sign(nx), 0); this.ev.push({ t: 'shove', by, of, k, down });
   }
   /** 追い抜き・抜かれの検出。{place, passed:[名前], lost:[名前]} */

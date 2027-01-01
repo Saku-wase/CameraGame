@@ -1,5 +1,5 @@
 // 地形の彫り分け: 尾根、沢のハーフパイプ、崖の段々、岩の峡谷、青氷、大きなバンク。高さデータと日陰を読み込み直後に一度だけ書き換える
-import { W, cx, width, height, way, SEC, LANE, WAVE, laneU, SHIFT, CAVE, WALL, FINISH } from './world.js';
+import { W, cx, width, height, way, SEC, LANE, WAVE, laneU, SHIFT, CAVE, WALL, LAKE, FINISH } from './world.js';
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const PAD = { ridge: 26, gorge: 24 };
 /** 崖の段。左の道だけにある */
@@ -15,7 +15,8 @@ function carve(x, d, o) {
   // 村の路地: 石の階段。一段 0.5m ずつ下りる
   if (d > 2690 && d < 2826) { const a = Math.abs(u - 20), f = 1 - ss(6.5, 8, a), e = (d - 2700) % 14, q = (1 - ss(2800, 2822, d)) * ss(2690, 2704, d); if (f) { h += f * q * .62 * (e < 11.4 ? e / 11.4 : 1 - ss(11.4, 13, e)); if (e > 10.6 && e < 13.6) o.rock = Math.max(o.rock, f * q); } }
   for (let i = 0; i < LANE.length; i++) { const { t, d: [, b, c] } = LANE[i]; if (!WAVE[t] || d < b - 30 || d > c + 30) continue; const v = u - laneU(i, d), a = Math.abs(v); if (a > 30) continue; const k = ss(b - 28, b + 6, d) * (1 - ss(c - 6, c + 28, d));
-    if (t === 'pipe') { const q = Math.min(1, Math.max(0, (a - 3) / 8.6)); h += k * (6.4 * q * q * (1 - ss(13.5, 24, a)) - 1.8 * (1 - ss(6, 12, a))); }
+    if (t === 'brook') { const q = Math.min(1, Math.max(0, (a - 2.4) / 7)); h += k * (4.2 * q * q * (1 - ss(11, 19, a)) - 1.9 * (1 - ss(4.5, 10, a))); if (a < 1.6) o.rock = Math.max(o.rock, k * .5); }
+    else if (t === 'pipe') { const q = Math.min(1, Math.max(0, (a - 3) / 8.6)); h += k * (6.4 * q * q * (1 - ss(13.5, 24, a)) - 1.8 * (1 - ss(6, 12, a))); }
     // 木立と岩場: 掘れた道の両脇が小山になる。越えれば近道
     else if (t === 'wood' || t === 'rock') { const hill = ss(3.2, 8.5, a); h += k * (1 - ss(13, 21, a)) * (-1.3 * (1 - hill) + ((t === 'rock' ? 4.2 : 3) + .8 * wob(x, d)) * hill * (1 - ss(10, 20, a) * .6)); if (t === 'rock' && hill > .35) o.rock = k * (1 - ss(13, 20, a)); }
     else if (t === 'bank') { const s = Math.sin(d / WAVE.bank[1]); h += k * (7.6 * Math.pow(Math.max(0, s * Math.sign(v)), .7) * ss(2, 12, a) * (1 - ss(14, 25, a)) - 1.4 * (1 - ss(4, 11, a))); }
@@ -58,8 +59,10 @@ export function reroute(cave) {
   // 縦の凹凸をならす: 洞窟の手前と、消したジャンプ台の跡
   const even = (d0, d1, S, hw) => { const H = [], j0 = J(d0 - 40), N = J(d1 + 40) - j0; for (let k = 0; k <= N; k++) { const d = m.d0 + (j0 + k) * c; H.push(height(cx(d), -d)); } H.forEach((h, k) => { const d = m.d0 + (j0 + k) * c, e = ss(d0, d0 + 20, d) * (1 - ss(d1 - 28, d1, d)); if (!e) return; let q = 0, w = 0; for (let g = -Math.round(3 * S); g <= 3 * S; g++) { const v = H[k + g]; if (v === undefined) continue; const z = Math.exp(-g * g / (2 * S * S)); q += v * z; w += z; } const D = (q / w - h) * e; for (let i = 0; i < n; i++) L[(j0 + k) * n + i] += D * (1 - ss(hw, hw * 2.2, Math.abs(m.x0 + i * c - cx(d)))); }); };
   even(1355, 1530, 5.5, 14); even(2040, 2880, 9, 60);
-  // 氷壁: 垂直の縁をなくし、丸い落ち込みから斜面へつなぐ
-  { const e = WALL[0]; let t = height(cx(e), -e); for (let j = J(e); j <= J(2040); j++) { const d = m.d0 + j * c; t -= c * .80 * Math.min(1, Math.max(0, (d - e - 2) / 66)); for (let i = 0; i < n; i++) { const q = j * n + i, g = t - L[q]; if (g > 0) L[q] += g * (1 - ss(50, 84, Math.abs(m.x0 + i * c - cx(d)))); } } }
+  // 湖は洞窟の出口のすぐ先まで。岸から深い森の斜面をつくり、その先を短い氷壁で谷底へ落とす
+  { const e = LAKE[1] - 14, H = m.water ?? m.waterY; let t = H - 1.1; for (let j = J(e); j <= J(2040); j++) { const d = m.d0 + j * c; // 岸の上がり → 起伏のある森 → 氷壁
+      const g = d < LAKE[1] + 4 ? -.10 : d < WALL[0] ? (.302 + .10 * Math.sin(d / 15.5)) * ss(LAKE[1] + 4, LAKE[1] + 22, d) : .30 + .50 * ss(WALL[0], WALL[0] + 20, d) * (1 - ss(2004, 2036, d)); t -= c * g;
+      for (let i = 0; i < n; i++) { const q = j * n + i, u = Math.abs(m.x0 + i * c - cx(d)), k = (1 - ss(54, 112, u)) * (1 - ss(2002, 2040, d)) * ss(e, e + 8, d); if (k > 0) { L[q] += (t + .0016 * u * u - L[q]) * k; A[q * 4 + 2] += (255 * (1 - ss(46, 70, u)) - A[q * 4 + 2]) * k; } if (d < LAKE[1] + 10 && d > LAKE[1] - 6 && L[q] < H + .5) L[q] = H + .5 * ss(LAKE[1] - 6, LAKE[1], d); } } }
   for (const T of [W.trees, W.rocks]) for (let i = 0; i < T.length; i += 4) T[i + 1] += height(T[i], T[i + 2]);
   // 氷の洞窟も同じだけ動かす
   const sh = d => cx(d - SHIFT) - ox(d); for (const k of ['inner', 'outer', 'icicle']) { const P = cave.geo[k].attributes.position, N = cave.geo[k].attributes.normal; for (let i = 0; i < P.count; i++) { const d = -P.getZ(i), g = (sh(d + 1) - sh(d - 1)) / 2, x = N.getX(i), y = N.getY(i), z = N.getZ(i) + g * x, l = Math.hypot(x, y, z) || 1; P.setX(i, P.getX(i) + sh(d)); P.setZ(i, SHIFT - d); N.setXYZ(i, x / l, y / l, z / l); } } for (const h of cave.meta.holes) { h[1] += sh(h[0]); h[0] -= SHIFT; }
@@ -68,6 +71,7 @@ export function shapeLand() {
   const m = W.m, L = W.loc, A = W.auxL, n = m.nx, c = m.cell, hit = new Uint8Array(L.length), dh = new Float32Array(L.length), o = {};
   for (let i = 3; i < A.length; i += 4) A[i] = 0;
   const J = d => Math.round((d - m.d0) / c); for (let j = J(40); j < J(2830); j++) { const d = m.d0 + j * c, i0 = Math.max(2, Math.floor((cx(d) - 70 - m.x0) / c)); for (let i = i0; i < i0 + 70 && i < n - 2; i++) { const x = m.x0 + i * c, q = j * n + i, h = carve(x, d, o); if (Math.abs(h) < .004) continue; L[q] += h; dh[q] = h; hit[q] = 1; if (o.rock) A[q * 4 + 2] *= 1 - o.rock; } }
+  for (let j = J(1690); j < J(2020); j++) { const d = m.d0 + j * c, i0 = Math.round((cx(d) - 112 - m.x0) / c); for (let i = Math.max(0, i0); i < Math.min(n, i0 + 112); i++) hit[j * n + i] = 1; }
   cut(L, A, hit, dh);
   // ゴールの先は広場。なだらかにしてから、下の谷へつなぐ
   { const e = 2868, j0 = J(e); let t = height(cx(e), -e); for (let j = j0; j < J(3090); j++) { const d = m.d0 + j * c, g = d < 2885 ? .30 - .2 * ss(e, 2885, d) : d < 2975 ? .10 : .10 + .5 * ss(2975, 3000, d); t -= g * c; for (let i = 0; i < n; i++) { const q = j * n + i, u = Math.abs(m.x0 + i * c - cx(d)), k = (1 - ss(46, 120, u)) * (1 - ss(3050, 3088, d)); if (k > .001) { const D = (t - L[q]) * k; L[q] += D; hit[q] = 1; } } } }
