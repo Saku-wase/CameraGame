@@ -1,7 +1,7 @@
 // 生きたスキー場: 車道と車、山小屋、橋、テラスの人、ほかの滑走者、ネット、街灯、標識、低木、鳥、雪だるま、圧雪車。当たり判定と達成リストもここ
 import * as THREE from 'three';
 import { W, cx, width, height, way, inSec, inForest, LANE, laneU, laneAt, TOWN } from './world.js';
-import { ROADS, CREEKS, roadD, creekD } from './land.js';
+import { ROADS, CREEKS, roadD, creekD, BROOK, brookX } from './land.js';
 import { DECKS, NETS, frame, loc, deckAt, kept } from './deck.js';
 import { inst, merge, roomy } from './props.js';
 import { LIFT } from './objects.js';
@@ -70,6 +70,7 @@ export class Resort {
       for (const k of [-1, 1]) { const p = at(bridge ? -1 : 0, k * (w + .5), 0); p[1] = height(p[0], p[2]); L.push([cyl(v3(p), V(p[0], p[1] + 1.5, p[2]), .035, .035, 6), 11]); }
       this.mesh(L, 0, 0, 0, [D.d, D.d + D.L]); }
     // 沢: 底の暗い水と、ふちの氷
+    { const [a, b] = BROOK, f = (d, l) => { const g = (brookX(d + .5) - brookX(d - .5)), k = .72 * Math.min(1, (d - a) / 6 + .1, (b - d) / 6 + .1), n = Math.hypot(1, g), x = brookX(d) + l * k / n, e = d - l * k * g / n; return [x, height(x, -e) + (Math.abs(l) > 1.5 ? -.05 : .05), -e]; }; this.mesh([[sheet(f, range(a, b, 150), [-1.9, -1.1, 0, 1.1, 1.9]), 15]], 0, 0, 0, [a, b]); }
     for (const c of CREEKS) { const L = [], X = cx(c[0]), w = width(c[0]) * .74, f = (x, l) => { const d = creekD(c, x) + l; return [x, height(x, -creekD(c, x)) + .28, -d]; }; L.push([sheet(f, range(X - w, X + w, 48), [-1.9, -1.1, 0, 1.1, 1.9]), 15]); this.mesh(L, 0, 0, 0, [c[0], c[0]]); }
   }
   // ---------- 頭上の歩道橋 ----------
@@ -213,6 +214,7 @@ export class Resort {
     for (const f of this.F) if (f.t > 9e4 && Math.abs(f.z - p.z) < 26 && Math.hypot(f.x - p.x, f.z - p.z) < 25) { f.t = this.T; this.dirty = 1; S.emit('birds', { pan: clamp((f.x - p.x) / 12, -1, 1) }); if (Math.abs(f.x - p.x) < 7) f.near = 1; } else if (f.near && Math.abs(f.z - p.z) < 5) { f.near = 0; if (Math.abs(f.x - p.x) < 6) S.emit('goal', { k: 'birds' }); }
     LANE.forEach((b, i) => { const q = b.d; if (d < q[0] || d > q[3]) return; if (laneAt(p.x, d, 15) === i) { const k = (this.cnt.run[i] || 0) + sp / 120; this.cnt.run[i] = k; if (!this.cnt.side.has(i) && k > (q[2] - q[1]) * .7) { this.cnt.side.add(i); S.addScore([0, 300, 500, 800][b.lv], b.n + ' 突破', 1); S.addFlow(.12); if (this.cnt.side.size === 4) S.emit('goal', { k: 'side' }); } } });
     // 飛んでいる間に何を越えたか
+    if (S.on && d > BROOK[0] && d < BROOK[1] && Math.abs(p.x - brookX(d)) < .85 && (this.wt = (this.wt || 0) + 1) % 8 === 0) S.emit('brook');
     if (!S.on && !S.rail) { const a = this.air || (this.air = { d, r: {}, t: 0 }); a.t += 1 / 120; for (const [i, r] of ROADS.entries()) { const e = d - roadD(r, p.x); if (!a.r['r' + i] && a.pd !== undefined && Math.abs(p.x - r.x) < r.h && a.pr?.[i] < -4 && e >= -4) a.r['r' + i] = 1; if (a.r['r' + i] === 1 && e > 4) { a.r['r' + i] = 2; win('road', a.roof ? 'ルーフ・トゥ・ロード' : 'ロードギャップ', a.roof ? 1000 : 600); } (a.pr ||= [])[i] = e; } CREEKS.forEach((c, i) => { const e = d - creekD(c, p.x); if (a.pc?.[i] < -2 && e >= -2) a.r['c' + i] = 1; if (a.r['c' + i] === 1 && e > 2) { a.r['c' + i] = 2; win('creek', 'クリークギャップ', 350); } (a.pc ||= [])[i] = e; }); a.pd = d; } else this.air = null;
     const k = S.on ? deckAt(p.x, p.z, p.y) : null, D = this.onD; if (k) { if (!D || D.D !== k.D) this.onD = { D: k.D, s0: k.s, s: k.s }; else D.s = k.s; } else if (D && !S.on && D.D.kind !== 'roof' && D.D.kind !== 'car' && (() => { const [s, l] = loc(D.D, p.x, p.z); return s < D.D.L && Math.abs(l) < D.D.w + .3 && (D.s = s, true); })()); else if (D) { const q = D.D, full = D.s > q.L - 1.6; this.onD = null; if (q.kind === 'car' && D.s > .4) win('cartop', '車の屋根', 400); else if (q.kind === 'roof' && full && !S.on) { this.cnt.roofs.add(q.id); win('roof', '屋根ジャンプ', 500); if (this.air) this.air.roof = 1; if (this.cnt.roofs.size === 3) S.emit('goal', { k: 'roofs' }); } else if (q.kind === 'bridge' && full && D.s0 < 3) win('bridge', '木橋', 300); else if (q.kind === 'walk' && full && D.s0 < 12) win('walk', '木道を完走', 800); }
   }

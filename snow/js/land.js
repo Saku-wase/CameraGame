@@ -27,6 +27,8 @@ function carve(x, d, o) {
 export const ROADS = [{ d: 722, h: 92 }, { d: 2355, h: 96 }];
 /** 雪の下を流れる沢 [d, 深さ]。飛び越えるか、木橋を渡る */
 export const CREEKS = [[236, 3.2], [1078, 3.2], [2064, 3.0]];
+/** 深い森の谷川の流れ。溝の底を細かく蛇行する */
+export const BROOK = [1752, 1884], brookX = d => cx(d) + way(d) + laneU(11, d) + 2.3 * Math.sin(d / 6.7) + .9 * Math.sin(d / 2.9 + 1);
 export const roadD = (r, x) => r.d + 5 * Math.sin((x - r.x) / 34), creekD = (c, x) => c[0] + 2.4 * Math.sin((x - cx(c[0])) * .11 + c[0]) + .8 * Math.sin(x * .37);
 function cut(L, A, hit, dh) {
   const m = W.m, n = m.nx, c = m.cell, each = (d0, d1, x0, x1, f) => { for (let j = Math.round((d0 - m.d0) / c); j <= (d1 - m.d0) / c; j++) for (let i = Math.max(3, Math.round((x0 - m.x0) / c)); i < Math.min(n - 3, (x1 - m.x0) / c); i++) f(j * n + i, m.x0 + i * c, m.d0 + j * c); }, put = (q, h) => { dh[q] += h - L[q]; L[q] = h; hit[q] = 1; };
