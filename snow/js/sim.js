@@ -50,7 +50,7 @@ export class Sim {
       if (this.boost > 0) { this.boost -= dt; v.addScaledVector(f, (this.water ? 6 : 4.2) * dt); } if (this.water && hs < 16 && !this.brake) v.addScaledVector(f, 5 * dt); if (L >= 0 && sp > 9) this.addFlow(dt * .030); if (d > CAVE[0] - 10 && d < CAVE[1] - 6 && hs < 14 && !this.brake) v.addScaledVector(f, 6 * dt); if (sp > 19) this.addFlow(dt * .022); if (this.push && !fin) v.addScaledVector(f, this.push * dt); if (this.draft > .3 && !fin && sp < 24) v.addScaledVector(f, 2.8 * this.draft * dt); if (hs < 7 && !this.brake && !fin && !wall) v.addScaledVector(f, 5.2 * dt);
       // カービング: 深く傾けて回り続けるとフローと得点
       const c = clamp((Math.abs(this.lean) - .42) / .4, 0, 1) * clamp((hs - 9) / 10, 0, 1) * (1 - this.brake); this.carve = c; if (c > .25) { this.carveS += c * hs * dt; this.addFlow(c * dt * .085); } else if (this.carveS > 14) { const q = this.carveS; this.addScore(q * 11, q > 34 ? 'ディープカーブ' : 'カービング'); if (q > 34) this.bumpCombo(); this.carveS = 0; } else if (c < .05) this.carveS = 0;
-      if (i.jumpUp) { const pw = K.pop * (.55 + .85 * this.charge); v.y += pw; v.addScaledVector(n, .4); this.charge = 0; this.take(); this.jd = 1; this.emit('jump', { pw }); }
+      if (i.jumpUp) { this.sq = { k: 'u', t: this.time }; const pw = K.pop * (.55 + .85 * this.charge); v.y += pw; v.addScaledVector(n, .4); this.charge = 0; this.take(); this.jd = 1; this.emit('jump', { pw }); }
       this.airTime = 0;
     } else {
       v.y -= G * dt; this.air += dt; this.airTime += dt; v.multiplyScalar(1 - .012 * dt); this.lean *= 1 - dt * 3;
@@ -79,7 +79,7 @@ export class Sim {
     if (k === 'u') this.zt = this.time; if (this.rail && this.rail.t === 'zip' && s) { this.zq += s * 2 * Math.PI; this.emit('snap', { d: k }); return; }
     if (this.rail) { if (this.rail.t === 'zip' && this.rs < 8) return; if (this.rs < 0 || k === 'd') return; const r = this.rail; this.offRail(); v.y += s ? 2.7 : K.pop; if (s) { v.x -= r.tz * s * 3.6; v.z += r.tx * s * 3.6; } this.jd = 1; this.charge = 0; this.emit('jump', { pw: 2.6 }); this.emit('hop'); return; }
     if (this.on) { if (this.dashC > 0 || hs < 4) return;
-      if (s) { this.dash = s; this.dashT = .34; this.dashC = .6; this.lv += s * 2.4; if (!this.ai && this.ahead(a, hs)) this.dodge = this.time + .55; this.emit('dash', { dir: s }); }
+      if (k !== 'd') this.sq = { k, t: this.time }; if (s) { this.dash = s; this.dashT = .34; this.dashC = .6; this.lv += s * 2.4; if (!this.ai && this.ahead(a, hs)) this.dodge = this.time + .55; this.emit('dash', { dir: s }); }
       else if (k === 'u') { const pw = K.pop * 1.12; this.dashC = .25; v.y += pw; v.addScaledVector(this.n, .4); this.charge = 0; this.take(); this.jd = 1; this.emit('jump', { pw }); this.emit('hop'); }
       else { this.dashC = 1.4; v.x *= .8; v.z *= .8; this.brake = 1; this.emit('blast'); } return; }
     const tt = this.toGround(), T = 2 * Math.PI, no = () => this.emit('snap', { d: k });
