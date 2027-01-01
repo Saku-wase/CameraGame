@@ -30,8 +30,8 @@ float terrainH(vec2 xz){vec2 p=locP(xz);return inLoc(p)?bic(tLoc,p):bic(tFar,far
 // r: 地平角(tan), g: 空の見え具合, b: コース
 vec3 auxAt(vec2 xz){vec2 p=locP(xz);if(inLoc(p)){vec3 a=texture2D(tAuxL,(p+.5)/vec2(textureSize(tAuxL,0))).rgb;return vec3(a.r*.9-.1,a.g,a.b);}
  vec2 a=texture2D(tAuxF,(farP(xz)+.5)/vec2(textureSize(tAuxF,0))).rg;return vec3(a.r*.9-.1,a.g,0.);}
-float caveIn(vec3 P){float d=-P.z;if(d<1644.||d>1812.)return 0.;float i=clamp((d-1650.)/10.,0.,15.99);int k=int(i);float c=mix(uCaveCx[k],uCaveCx[k+1],fract(i));
- return smoothstep(1644.,1668.,d)*smoothstep(1812.,1788.,d)*smoothstep(18.,13.,abs(P.x-c));}
+float caveIn(vec3 P){float d=-P.z;if(d<1474.||d>1642.)return 0.;float i=clamp((d-1480.)/10.,0.,15.99);int k=int(i);float c=mix(uCaveCx[k],uCaveCx[k+1],fract(i));
+ return smoothstep(1474.,1498.,d)*smoothstep(1642.,1618.,d)*smoothstep(18.,13.,abs(P.x-c));}
 float hg(float c,float g){float k=1.+g*g-2.*g*c;return (1.-g*g)/(4.*PI*k*sqrt(k));}
 vec3 skyBase(vec3 d){float y=max(d.y,0.),s=sat(dot(d,uSunDir));float az=sat(dot(normalize(d.xz+1e-5),normalize(uSunDir.xz)));
  vec3 c=mix(uHor,uZen,1.-exp(-y*4.2));c=mix(c,uGlow,exp(-y*6.5)*(.16+.84*az*az)*.85);c+=uSunCol*(.055*pow(s,10.)+.10*pow(s,90.)+.3*pow(s,900.));

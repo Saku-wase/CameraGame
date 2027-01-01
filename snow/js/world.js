@@ -44,14 +44,37 @@ export async function loadWorld(tick) {
 }
 const lut = (a, d) => { d = Math.min(Math.max(d / 10, 0), a.length - 1.001); const i = d | 0; return a[i] + (a[i + 1] - a[i]) * (d - i); };
 export const cx = d => lut(W.m.cx, d), width = d => lut(W.m.w, d);
-// コースの区間 [種類, 始まり, 終わり]。どれも way(d) の線(中心線からの横位置)が滑る道になる
-export const SEC = [['ridge', 100, 236], ['wood', 335, 498], ['pipe', 562, 712], ['wood', 835, 930], ['step', 952, 1080], ['gorge', 1142, 1300], ['ice', 2148, 2240], ['rock', 2264, 2370], ['bank', 2428, 2536], ['wood', 2602, 2706]];
+const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** 決まった場所の範囲 [始まり, 終わり]。洞窟・湖・氷壁は元の地形データから SHIFT m 手前に移してある */
+export const SHIFT = 170, CAVE = [1480, 1636], LAKE = [1530, 1870], WALL = [1846, 2020], PARK_D = [2380, 2660], TOWN = [2660, 2900], FINISH = 2900;
+// 一本道の区間 [種類, 始まり, 終わり]。way(d) の線(中心線からの横位置)が滑る道になる
+export const SEC = [['ridge', 80, 215], ['gorge', 1125, 1290]];
+/** 分かれ道。広い斜面の中央は開けた雪面で、左右に難しいラインがある。d: [分かれる所, 道になる所, 終わる所, 合流する所] u: 中心線からの横位置 lv: 難しさ k: 雪の抵抗の倍率(中央は新雪で重く、難しい道ほど速い) */
+export const LANE = [
+  { t: 'wood', k: .68, d: [255, 350, 590, 695], u: -36, n: '木立の近道', lv: 2 }, { t: 'pipe', k: .8, d: [255, 350, 590, 695], u: 36, n: '沢のハーフパイプ', lv: 2 },
+  { t: 'step', k: .74, d: [745, 835, 1000, 1088], u: -34, n: '崖の段々', lv: 3 }, { t: 'line', k: .76, d: [745, 835, 1000, 1088], u: 33, n: '柵と丸太と屋根', lv: 2 },
+  { t: 'rock', k: .68, d: [1995, 2085, 2240, 2330], u: -36, n: '岩場の近道', lv: 3 }, { t: 'bank', k: .82, d: [1995, 2085, 2240, 2330], u: 36, n: 'ビッグバンク', lv: 1 },
+  { t: 'rail', k: .72, d: [2388, 2430, 2605, 2655], u: -17, n: 'レールの列', lv: 2 }, { t: 'jump', k: .8, d: [2388, 2430, 2605, 2655], u: 17, n: 'ジャンプ台の列', lv: 2 },
+  { t: 'roof', k: .62, d: [2650, 2702, 2822, 2878], u: -20, n: '屋根づたい', lv: 3 }, { t: 'alley', k: .66, d: [2650, 2702, 2822, 2878], u: 20, n: '路地と階段', lv: 2 },
+];
 // 道の曲がり方: [振れ幅, 波の長さ(rad あたり m), ゆるい揺れの幅]
-export const WAVE = { ridge: [7, 30, 0], wood: [8, 17, 4], pipe: [9, 27, 0], step: [3, 30, 0], gorge: [10, 20, 0], ice: [9, 24, 0], rock: [8, 16, 2], bank: [13, 22, 0] };
+export const WAVE = { ridge: [7, 30, 0], gorge: [7, 21, 0], wood: [6, 17, 0], pipe: [4, 27, 0], step: [2, 30, 0], rock: [6, 16, 0], bank: [9, 22, 0] };
+/** 木や岩をかわして進む種類 */
+const TIGHT = { wood: 1, rock: 1, gorge: 1 };
+/** i 番の分かれ道の、中心線からの横位置 */
+export const laneU = (i, d) => { const { t, d: [a, b, c, e], u } = LANE[i]; if (d <= a || d >= e) return 0; const w = WAVE[t]; return u * sst(a, b, d) * (1 - sst(c, e, d)) + (w ? w[0] * Math.sin(d / w[1]) * sst(b - 30, b + 10, d) * (1 - sst(c - 10, c + 30, d)) : 0); };
+/** x がどの分かれ道の上にいるか。いなければ -1 */
+export const laneAt = (x, d, m = 15, pad = 0) => { for (let i = 0; i < LANE.length; i++) { const q = LANE[i].d; if (d > q[1] - 45 - pad && d < q[2] + 45 + pad && Math.abs(x - cx(d) - laneU(i, d)) < m && Math.abs(laneU(i, d)) > 9) return i; } return -1; };
+/** 分かれ道のある広い斜面か */
+export const split = d => LANE.some(l => d > l.d[0] && d < l.d[3]);
 const at = (d, m, f) => SEC.some(s => d > s[1] - m && d < s[2] + m && f(s[0]));
-/** 道のある区間 / そのうち障害物を縫う区間 */
-export const inSec = (d, m = 0) => at(d, m, () => true), inForest = (d, m = 0) => at(d, m, t => t === 'wood' || t === 'rock' || t === 'gorge'), secAt = (d, m = 0) => (SEC.find(s => d > s[1] - m && d < s[2] + m) || [])[0];
+/** 道の決まった区間 / そのうち障害物を縫う区間。x を渡すと分かれ道も見る */
+export const inSec = (d, m = 0, x) => at(d, m, () => true) || x !== undefined && laneAt(x, d, 15, m) >= 0;
+export const inForest = (d, m = 0, x) => at(d, m, t => TIGHT[t]) || x !== undefined && TIGHT[LANE[laneAt(x, d, 15, m)]?.t] === 1;
+export const secAt = (d, m = 0) => (SEC.find(s => d > s[1] - m && d < s[2] + m) || [])[0];
 export const way = d => { let y = 0; for (const [t, a, b] of SEC) if (d > a - 40 && d < b + 40) { const k = Math.max(0, Math.min(1, (d - a + 40) / 40, (b + 40 - d) / 40)), [A, l, B] = WAVE[t]; y += k * k * (3 - 2 * k) * (A * Math.sin(d / l) + B * Math.sin(d / 41 + 1)); } return y; };
+/** いちばん近い道(一本道か分かれ道)までの距離 */
+export function route(x, d) { const u = x - cx(d), c = (cx(d + 2) - cx(d - 2)) / 4, D = (y, s) => Math.abs(u - y) / Math.hypot(1, c + s); let a = D(way(d), (way(d + 2) - way(d - 2)) / 4); LANE.forEach((l, i) => { if (d > l.d[0] && d < l.d[3]) a = Math.min(a, D(laneU(i, d), (laneU(i, d + 2) - laneU(i, d - 2)) / 4)); }); return a; }
 const w0 = new Float64Array(4), w1 = new Float64Array(4);
 function bs(f, w) { const a = 1 - f; w[0] = a * a * a / 6; w[1] = (3 * f * f * f - 6 * f * f + 4) / 6; w[2] = (3 * a * a * a - 6 * a * a + 4) / 6; w[3] = f * f * f / 6; }
 function bic(D, w, h, u, v) {
@@ -79,8 +102,3 @@ export function noiseTex() {
   const t = new THREE.DataTexture(o, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
-/** わき道 [分かれる所, 合流する所, 中心の道からの最大のずれ, 高さ]。高さのある道は上の段を進み、最後に飛び降りて合流する */
-export const BR = [[345, 405, 16, 0], [372, 438, -17, 2.8], [430, 492, 16, 2.6], [838, 894, -15, 0], [866, 926, 15, 2.6], [2266, 2318, -16, 0], [2282, 2342, 17, 2.6], [2316, 2364, -14, 0], [2622, 2680, -15, 2.6], [2640, 2702, 15, 0]];
-export const brT = (b, d) => (d - b[0]) / (b[1] - b[0]), brOff = (b, d) => { const t = brT(b, d); return t <= 0 || t >= 1 ? 0 : b[2] * Math.sin(Math.PI * t) ** 2; };
-/** いちばん近い道までの距離 a と、その道の高さ f */
-export function route(x, d) { const v = x - cx(d) - way(d), s0 = (way(d + 2) - way(d - 2) + cx(d + 2) - cx(d - 2)) / 4; let a = Math.abs(v) / Math.hypot(1, s0), w = 1 / (a * a + 1) ** 2, W_ = w, f = 0; for (const b of BR) { if (d <= b[0] || d >= b[1]) continue; const t = brT(b, d), s = s0 + (brOff(b, d + 2) - brOff(b, d - 2)) / 4, e = Math.abs(v - brOff(b, d)) / Math.hypot(1, s), k = 1 / (e * e + 1) ** 2, q = Math.min(1, t / .45), dr = Math.min(1, Math.max(0, (t - .80) / .05)); f += k * b[3] * q * q * (3 - 2 * q) * (1 - dr); W_ += k; a = Math.min(a, e); } return { a, f: f / W_ }; }

@@ -16,7 +16,7 @@ export class Post {
       o=1.-1.75*o/float(AO_N);gl_FragColor=vec4(sat(o),0.,0.,1.);}`, { AO_N: 12 });
     this.bl = mk(H + `void main(){float z0=texture2D(tD,vUv).r;float L=distance(wp(vUv,z0),uCam);vec4 s=vec4(0.);float w=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 u=vUv+vec2(i,j)*uDir;float l=distance(wp(u,texture2D(tD,u).r),uCam);float k=exp(-abs(l-L)/(.05*L+.05));s+=texture2D(tAO,u)*k;w+=k;}gl_FragColor=s/w;}`);
     // 洞窟の中の空気は天井より下だけ
-    this.vol = mk(SHADOW + H + `float cvH(vec3 p){float y=uHoles[1].z+2.+(-p.z-1724.)*-.144;return p.y>y+2.?0.:caveIn(p)*smoothstep(y+2.,y-1.,p.y);}
+    this.vol = mk(SHADOW + H + `float cvH(vec3 p){float y=uHoles[1].z+2.+(-p.z-1554.)*-.144;return p.y>y+2.?0.:caveIn(p)*smoothstep(y+2.,y-1.,p.y);}
      float dens(vec3 p){float d=-p.z;float gh=p.y-uRider.y+ (uRider.z-p.z)*.0;vec3 q=p*.02+vec3(uTime*.05,0.,uTime*.03);float n=texture2D(tNoise,q.xz+q.y*.35).g*.65+texture2D(tNoise,q.zx*2.3-q.y*.8+uTime*.01).r*.5;float hz=smoothstep(.45,.95,n);
       float th=terrainLo(p.xz);float h=max(p.y-th,0.);float drift=exp(-h*.55)*smoothstep(.55,.85,texture2D(tNoise,p.xz*vec2(.045,.018)-uTime*vec2(.10,.02)).g)*.012;float cv=cvH(p);
       return ((.0008+.0024*hz)*exp(-h*.035)*uMist+drift)*(1.-cv)+cv*(.007+.010*hz);}
