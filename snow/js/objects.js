@@ -1,6 +1,6 @@
 // 斜面をにぎやかにするもの: 縫って滑る木立、岩の迷路、林の島、倒木、切り株、リフト
 import * as THREE from 'three';
-import { W, cx, width, height, normal, way, inForest, inSec, SEC, WAVE } from './world.js';
+import { W, cx, width, height, normal, way, route, BR, inForest, inSec, SEC, WAVE } from './world.js';
 import { rails, local } from './park.js';
 import { STEPS, lip, ROADS, CREEKS, roadD, creekD } from './land.js';
 import { kept } from './deck.js';
@@ -14,11 +14,11 @@ const nearRail = (x, z, m) => rails.some(r => { const [s, l] = local(r, { x, z }
 export function plant(G) {
   // 元からある木と岩は、木立の道の上だけ空ける
   // 道をふさぐ倒木は、道がまっすぐになる所だけに置き、跳んだ先も空けておく。hop: [d, x, 道の傾き]
-  const hop = []; W.hop = []; for (const [t, a, b] of SEC) if (t === 'wood' || t === 'gorge') { const l = WAVE[t][1] * Math.PI; for (let n = Math.ceil((a + 30) / l); n * l < b - 20; n++) { const d = Math.round(n * l); if (shut(cx(d) + way(d), d) || d - (W.hop.at(-1) || -99) < 60 || G.some(g => g.d > d - 9 && g.d < d + 16) || W.m.kick.some(([kd]) => d > kd - 30 && d < kd + 55) || nearRail(cx(d) + way(d), -d, 6)) continue; const X = e => cx(e) + way(e); hop.push([d, X(d), (X(d + 2) - X(d - 2)) / 4]); W.hop.push(d); } }
+  const hop = []; W.hop = []; for (const [t, a, b] of SEC) if (t === 'wood' || t === 'gorge') { const l = WAVE[t][1] * Math.PI; for (let n = Math.ceil((a + 30) / l); n * l < b - 20; n++) { const d = Math.round(n * l); if (shut(cx(d) + way(d), d) || BR.some(b => b[3] && Math.abs(d - b[0] - .84 * (b[1] - b[0])) < 22) || d - (W.hop.at(-1) || -99) < 60 || G.some(g => g.d > d - 9 && g.d < d + 16) || W.m.kick.some(([kd]) => d > kd - 30 && d < kd + 55) || nearRail(cx(d) + way(d), -d, 6)) continue; const X = e => cx(e) + way(e); hop.push([d, X(d), (X(d + 2) - X(d - 2)) / 4]); W.hop.push(d); } }
   // 地形の区間では、滑る面に木や岩を置かない
   const BARE = { ridge: 11, pipe: 15, step: 21, gorge: 17, ice: 24, rock: 58, bank: 15 }, bare = (x, d) => SEC.some(([t, a, b]) => BARE[t] && d > a - 30 && d < b + (t === 'step' ? 8 : 30) && Math.abs(x - cx(d) - way(d)) < BARE[t]);
   const hopWay = (x, d) => hop.some(([h, hx, k]) => d > h - 3 && d < h + 30 && Math.abs(x - hx - k * (d - h)) < 3.2);
-  const TR = 3.5, fix = a => { const o = []; for (let i = 0; i < a.length; i += 4) { const d = -a[i + 2]; if (bare(a[i], d) || shut(a[i], d) || d > 2250 && d < 2380 && Math.abs(a[i] - cx(d)) < 60 || inForest(d, 30) && (Math.abs(a[i] - cx(d) - way(d)) < TR || hopWay(a[i], d))) continue; o.push(a[i], a[i + 1], a[i + 2], a[i + 3]); } return new Float32Array(o); }; W.trees = fix(W.trees); W.rocks = fix(W.rocks);
+  const TR = 4.6, fix = a => { const o = []; for (let i = 0; i < a.length; i += 4) { const d = -a[i + 2]; if (bare(a[i], d) || shut(a[i], d) || d > 2250 && d < 2380 && Math.abs(a[i] - cx(d)) < 60 || inForest(d, 30) && (route(a[i], d).a < TR + a[i + 3] * .7 || Math.abs(a[i] - cx(d)) < width(d) && (i >> 2) % 3 || hopWay(a[i], d))) continue; o.push(a[i], a[i + 1], a[i + 2], a[i + 3]); } return new Float32Array(o); }; W.trees = fix(W.trees); W.rocks = fix(W.rocks);
   const r = rnd(20261), T = [], cells = new Map(), key = (x, z) => (x >> 1) + ',' + (z >> 1), put = (x, z) => { cells.set(key(x, z), 1); }, busy = (x, z) => { if (shut(x, -z)) return true; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (cells.has(((x >> 1) + a) + ',' + ((z >> 1) + b))) return true; return false; };
   for (let i = 0; i < W.trees.length; i += 4) if (W.trees[i + 3] > .55) put(W.trees[i], W.trees[i + 2]); for (let i = 0; i < W.rocks.length; i += 4) put(W.rocks[i], W.rocks[i + 2]);
   // 旗から旗へまっすぐ滑る線
@@ -26,11 +26,11 @@ export function plant(G) {
   const n = new THREE.Vector3(), free = (x, d, m) => { const u = x - cx(d); if (d < 62 || d > 3185 || d > 1405 && d < 2236 || Math.abs(u) < 6 || bare(x, d) || Math.abs(x - lane(d)) < m || Math.abs(x - liftX(d)) < 5.5 || kickWay(d, u) || nearRail(x, -d, 7) || G.some(g => Math.abs(d - g.d) < 17 && Math.abs(x - g.x) < g.h + 3.5)) return false; return !busy(x, -d) && normal(x, -d, n).y > .74; };
   const tree = (x, d, s) => { T.push(x, height(x, -d) - .10, -d, s); put(x, -d); };
   // 林の島: 斜面の中に固まって立つ。間をすり抜けられる
-  const isle = (d0, d1, step) => { for (let d = d0; d < d1; d += step * (.7 + r() * .6)) for (const s of [-1, 1]) { if (r() < .18) continue; const w = width(d), u = s * (9.5 + r() * Math.max(4, Math.min(38, w - 11))), R = 3 + r() * 5, c = 4 + r() * 11 | 0; for (let k = 0; k < c; k++) { const a = r() * 6.28, q = Math.sqrt(r()) * R, x = cx(d) + u + Math.cos(a) * q, e = d + Math.sin(a) * q * 1.4; if (!free(x, e, 7.2)) continue; tree(x, e, (.42 + r() * .72) * (k ? .9 : 1.12)); } } };
+  const isle = (d0, d1, step) => { for (let d = d0; d < d1; d += step * (.7 + r() * .6)) for (const s of [-1, 1]) { if (r() < .18) continue; const w = width(d), u = s * (9.5 + r() * Math.max(4, Math.min(38, w - 11))), R = 3 + r() * 5, c = 4 + r() * 11 | 0; for (let k = 0; k < c; k++) { const a = r() * 6.28, q = Math.sqrt(r()) * R, x = cx(d) + u + Math.cos(a) * q, e = d + Math.sin(a) * q * 1.4; if (inForest(e, 6) || !free(x, e, 7.2)) continue; tree(x, e, (.42 + r() * .72) * (k ? .9 : 1.12)); } } };
   isle(78, 822, 7.5); isle(2240, 2722, 7);
-  // 縫って滑る木立: 斜面いっぱいに木が立ち、道だけが細く空く。道を外れても、木の間は抜けられる
-  const CELL = 5.4; for (const [t, a, b] of SEC) if (t === 'wood') for (let d = a, j = 0; d < b; d += CELL, j++) for (let u = -width(d) * 1.02 + (j & 1) * CELL / 2; u < width(d) * 1.02; u += CELL) {
-    const e = d + (r() - .5) * 2.6, x = cx(e) + u + (r() - .5) * 2.6, v = x - cx(e), s = .45 + r() * .6; if (r() < .10 || Math.abs(v - way(e)) < TR + .3 || hopWay(x, e) || Math.abs(x - liftX(e)) < 5 || nearRail(x, -e, 4.5) || W.m.kick.some(([kd, ku]) => e > kd - 42 && e < kd + 55 && Math.abs(v - ku) < 5.5) || G.some(g => Math.abs(e - g.d) < 5 && Math.abs(x - g.x) < g.h + 1.2) || busy(x, -e)) continue; tree(x, e, s); }
+  // 木立: 道のあいだの小山に、まばらに立つ
+  const CELL = 8.6; for (const [t, a, b] of SEC) if (t === 'wood') for (let d = a, j = 0; d < b; d += CELL, j++) for (let u = -width(d) * 1.02 + (j & 1) * CELL / 2; u < width(d) * 1.02; u += CELL) {
+    const e = d + (r() - .5) * 2.6, x = cx(e) + u + (r() - .5) * 2.6, v = x - cx(e), s = .45 + r() * .6; if (r() < .22 || route(x, e).a < TR + .6 || hopWay(x, e) || Math.abs(x - liftX(e)) < 5 || nearRail(x, -e, 4.5) || W.m.kick.some(([kd, ku]) => e > kd - 42 && e < kd + 55 && Math.abs(v - ku) < 5.5) || G.some(g => Math.abs(e - g.d) < 5 && Math.abs(x - g.x) < g.h + 1.2) || busy(x, -e)) continue; tree(x, e, s); }
   // 両脇の森。コースの縁をはっきりさせる
   for (let i = 0; i < 9000; i++) { const up = r() < .6, d = up ? 66 + r() * 760 : 2240 + r() * 940, s = r() < .5 ? -1 : 1, w = width(d), u = s * (w * (d > 2715 ? .72 : .86) + r() * r() * 75), x = cx(d) + u, c = Math.sin(x * .061 + d * .017) + Math.sin(d * .053 - x * .023) + (r() - .5); if (c < (up ? .15 : -.35) || !free(x, d, 9)) continue; tree(x, d, .5 + r() * r() * .85); }
   { const t = new Float32Array(W.trees.length + T.length); t.set(W.trees); t.set(T, W.trees.length); W.trees = t; }
@@ -38,7 +38,7 @@ export function plant(G) {
   const K = []; for (let i = 0; i < 210; i++) { const d = r() < .6 ? 90 + r() * 1290 : 2240 + r() * 470, x = cx(d) + (r() * 2 - 1) * width(d) * .95; if (!free(x, d, 8.5)) continue; const h = .5 + r() * r() * 1.7; K.push(x, height(x, -d) - h * .05, -d, h); put(x, -d); }
   { const t = new Float32Array(W.rocks.length + K.length); t.set(W.rocks); t.set(K, W.rocks.length); W.rocks = t; }
   // 岩の迷路: 背丈を超える岩を互い違いに並べる。道のほかにも抜け道がある
-  { const K = []; for (const [t, a, b] of SEC) if (t === 'rock') for (let d = a + 4, j = 0; d < b - 4; d += 9, j++) for (let u = -54 + (j & 1) * 6; u < 54; u += 12) { const e = d + (r() - .5) * 3, x = cx(e) + u + (r() - .5) * 3.4, v = Math.abs(x - cx(e) - way(e)), s = 2.65 + r() * 1.3; if (r() < .08 || v < 3.3 + s * .72 || Math.abs(x - liftX(e)) < 6 || W.m.kick.some(([kd, ku]) => e > kd - 30 && e < kd + 40 && Math.abs(x - cx(e) - ku) < 6) || G.some(g => Math.abs(e - g.d) < 6 && Math.abs(x - g.x) < g.h + s * .6 + .4)) continue; K.push(x, height(x, -e) - s * .1, -e, s); put(x, -e); }
+  { const K = []; for (const [t, a, b] of SEC) if (t === 'rock') for (let d = a + 4, j = 0; d < b - 4; d += 15, j++) for (let u = -54 + (j & 1) * 9; u < 54; u += 18) { const e = d + (r() - .5) * 3, x = cx(e) + u + (r() - .5) * 3.4, v = route(x, e).a, s = 2.1 + r() * 1.1; if (r() < .15 || v < 4.6 + s * .72 || Math.abs(x - liftX(e)) < 6 || W.m.kick.some(([kd, ku]) => e > kd - 30 && e < kd + 40 && Math.abs(x - cx(e) - ku) < 6) || G.some(g => Math.abs(e - g.d) < 6 && Math.abs(x - g.x) < g.h + s * .6 + .4)) continue; K.push(x, height(x, -e) - s * .1, -e, s); put(x, -e); }
     const q = new Float32Array(W.rocks.length + K.length); q.set(W.rocks); q.set(K, W.rocks.length); W.rocks = q; }
   // 崖のふち: 巻き道の両脇に岩。段差の位置が上からも分かる
   { const K = []; for (const [sd, cu] of STEPS) for (const u of [cu - 7, cu + 7, cu - 9.6, cu + 9.6, -cu * .55 - 15, -cu * .55 + 15, 27, -27]) { const d = lip(sd, u) - 1.2, x = cx(d) + u, s = 1 + r() * .7; if (Math.abs(u) > width(d) * .8 || Math.abs(u - way(d)) < 6 || G.some(g => Math.abs(g.d - d) < 7 && Math.abs(g.x - x) < g.h + 2)) continue; K.push(x, height(x, -d) - .25 * s, -d, s); put(x, -d); }

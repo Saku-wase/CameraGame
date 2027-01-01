@@ -78,3 +78,9 @@ export function noiseTex() {
   }
   const t = new THREE.DataTexture(o, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+
+/** わき道 [分かれる所, 合流する所, 中心の道からの最大のずれ, 高さ]。高さのある道は上の段を進み、最後に飛び降りて合流する */
+export const BR = [[345, 405, 16, 0], [372, 438, -17, 2.8], [430, 492, 16, 2.6], [838, 894, -15, 0], [866, 926, 15, 2.6], [2266, 2318, -16, 0], [2282, 2342, 17, 2.6], [2316, 2364, -14, 0], [2622, 2680, -15, 2.6], [2640, 2702, 15, 0]];
+export const brT = (b, d) => (d - b[0]) / (b[1] - b[0]), brOff = (b, d) => { const t = brT(b, d); return t <= 0 || t >= 1 ? 0 : b[2] * Math.sin(Math.PI * t) ** 2; };
+/** いちばん近い道までの距離 a と、その道の高さ f */
+export function route(x, d) { const v = x - cx(d) - way(d), s0 = (way(d + 2) - way(d - 2) + cx(d + 2) - cx(d - 2)) / 4; let a = Math.abs(v) / Math.hypot(1, s0), w = 1 / (a * a + 1) ** 2, W_ = w, f = 0; for (const b of BR) { if (d <= b[0] || d >= b[1]) continue; const t = brT(b, d), s = s0 + (brOff(b, d + 2) - brOff(b, d - 2)) / 4, e = Math.abs(v - brOff(b, d)) / Math.hypot(1, s), k = 1 / (e * e + 1) ** 2, q = Math.min(1, t / .45), dr = Math.min(1, Math.max(0, (t - .80) / .05)); f += k * b[3] * q * q * (3 - 2 * q) * (1 - dr); W_ += k; a = Math.min(a, e); } return { a, f: f / W_ }; }

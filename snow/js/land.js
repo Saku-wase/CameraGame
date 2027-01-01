@@ -1,7 +1,7 @@
 // 地形の彫り分け: 尾根、沢のハーフパイプ、崖の段々、岩の峡谷、青氷、大きなバンク。高さデータと日陰を読み込み直後に一度だけ書き換える
-import { W, cx, width, height, way, SEC, WAVE } from './world.js';
+import { W, cx, width, height, way, route, SEC, WAVE } from './world.js';
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const PAD = { ridge: 26, pipe: 30, step: 14, gorge: 24, bank: 26 };
+const PAD = { ridge: 26, pipe: 30, step: 14, gorge: 24, bank: 26, wood: 0, rock: 0 };
 /** 崖の段: [d, 横の中心からの巻き道の位置]。巻き道だけは段差がなく、なだらかに下りられる */
 export const STEPS = [[982, -15], [1024, 16], [1066, -14]], SH = 5.6, SP = 42;
 export const lip = (sd, u) => sd + 2.2 * Math.sin(u * .23 + sd) + 1.1 * Math.sin(u * .61 + sd * .3);
@@ -9,10 +9,12 @@ const wob = (x, d) => Math.sin(x * .31 + d * .17) * .5 + Math.sin(d * .43 - x * 
 /** 足す高さ。v は道の中心からの横のずれ */
 function carve(x, d, o) {
   let h = 0; o.rock = 0; const u = x - cx(d), v = u - way(d), a = Math.abs(v);
-  for (const [t, a0, b0] of SEC) { const p = PAD[t]; if (!p || d < a0 - p || d > b0 + p) continue; const k = ss(a0 - p, a0 + 4, d) * (1 - ss(b0 - 4, b0 + p, d));
+  for (const [t, a0, b0] of SEC) { const p = PAD[t]; if (p === undefined || d < a0 - p || d > b0 + p) continue; const k = ss(a0 - p, a0 + 4, d) * (1 - ss(b0 - 4, b0 + p, d));
     if (t === 'ridge') h += k * (5.2 * (1 - ss(2, 10.5, a)) - 1.6 * ss(6, 11, a) * (1 - ss(15, 30, a)));
     else if (t === 'pipe') { const q = Math.min(1, Math.max(0, (a - 3.2) / 9.5)); h += k * (7.4 * q * q * (1 - ss(17, 36, a)) - 1.8 * (1 - ss(6, 13, a))); }
-    else if (t === 'gorge') { const w = 6 + 13 * (1 - k); h += k * (12 + 3.4 * wob(x, d)) * (.62 * ss(w, w + 3.2, a + 1.3 * wob(d * 1.7, x)) + .38 * ss(w + 4.5, w + 7.5, a + 1.6 * wob(d, x * 1.3))) * (1 - ss(20, 38, a)) + k * .9 * ss(2, 6, a); if (a > w + .5 && a < 20) o.rock = k; }
+    // 木立と岩場: 掘れた道が分かれては合流する。道のあいだは小山で、越えれば近道になる
+    else if (t === 'wood' || t === 'rock') { if (Math.abs(v) > 46) continue; const q = ss(a0 + (a0 > 2600 ? 14 : 0), a0 + (a0 > 2600 ? 36 : 22), d) * (1 - ss(b0 - 22, b0, d)) * W.m.kick.reduce((s, [kd, ku, , kw]) => s * (1 - ss(kd - 48, kd - 36, d) * (1 - ss(kd + 30, kd + 45, d)) * (1 - ss(kw + 3, kw + 9, Math.abs(u - ku)))), 1); if (!q) continue; const { a: e, f } = route(x, d), hill = ss(3, 8.5, e), top = (t === 'rock' ? 4.6 : 3.4) + .8 * wob(x, d); h += q * (1 - ss(26, 44, a)) * ((f - 1.3) * (1 - hill) + top * hill * (1 - ss(10, 22, e) * .6)); if (t === 'rock' && hill > .35) o.rock = q * (1 - ss(26, 44, a)); }
+    else if (t === 'gorge') { const w = 7.2 + 13 * (1 - k); h += k * (12 + 3.4 * wob(x, d)) * (.62 * ss(w, w + 3.2, a + 1.3 * wob(d * 1.7, x)) + .38 * ss(w + 4.5, w + 7.5, a + 1.6 * wob(d, x * 1.3))) * (1 - ss(20, 38, a)) + k * .9 * ss(2, 6, a); if (a > w + .5 && a < 20) o.rock = k; }
     else if (t === 'bank') { const s = Math.sin(d / WAVE.bank[1]); h += k * (9.5 * Math.pow(Math.max(0, s * Math.sign(v)), .7) * ss(2, 13, a) * (1 - ss(16, 34, a)) - 1.6 * (1 - ss(4, 12, a))); }
     else if (t === 'step') { const f = 1 - ss(.72, .98, Math.abs(u) / width(d)); for (const [sd, cu] of STEPS) { const e = d - lip(sd, u), g = ss(3.5, 7, Math.abs(u - cu)), r = d - sd; if (r < -SP - 4 || r > 14) continue; const up = Math.max(0, 1 + e / SP); h += f * SH * ((e < 0 ? up : Math.max(0, 1 - e / 1.6)) * g + Math.min(Math.max(0, 1 + (r + 14) / (SP - 14)), 1 - ss(-16, 12, r)) * .55 * (1 - g)); if (e > -1.5 && e < 5 && g > .6) o.rock = f; } } }
   return h;

@@ -1,6 +1,6 @@
 // 生きたスキー場: 車道と車、山小屋、橋、テラスの人、ほかの滑走者、ネット、街灯、標識、低木、鳥、雪だるま、圧雪車。当たり判定と達成リストもここ
 import * as THREE from 'three';
-import { W, cx, width, height, way, inSec, secAt } from './world.js';
+import { W, cx, width, height, way, inSec, secAt, BR, brOff, route } from './world.js';
 import { ROADS, CREEKS, roadD, creekD } from './land.js';
 import { DECKS, NETS, frame, loc, deckAt, kept } from './deck.js';
 import { inst, merge } from './props.js';
@@ -8,7 +8,7 @@ import { rails, local } from './park.js';
 import { mat } from './shaders.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const rng = q => () => (q = q * 16807 % 2147483647) / 2147483647;
-export const GOALS = [['road', 'ロードギャップ', '車道を飛び越える'], ['car', 'カージャンプ', '走っている車の上を飛ぶ'], ['creek', 'クリークギャップ', '沢を飛び越える'], ['bridge', '木橋を渡る', '沢に架かる細い橋を渡りきる'], ['walk', '氷の上の木道', '木道を最後まで降りずに滑る'], ['roof', '屋根ジャンプ', '山小屋の屋根から飛び出す'], ['roofs', '屋根めぐり', '1回の滑走で屋根を2つ飛ぶ'], ['pipe', 'パイプライン', '太いパイプに乗る'], ['snow', '雪だるま荒らし', '1回の滑走で雪だるまを5体壊す'], ['birds', '鳥を追う', '雪面の鳥の群れに突っ込む'], ['cat', '圧雪車ごえ', '圧雪車を飛び越える']];
+export const GOALS = [['road', 'ロードギャップ', '車道を飛び越える'], ['car', 'カージャンプ', '走っている車の上を飛ぶ'], ['creek', 'クリークギャップ', '沢を飛び越える'], ['bridge', '木橋を渡る', '沢に架かる細い橋を渡りきる'], ['walk', '氷の上の木道', '木道を最後まで降りずに滑る'], ['roof', '屋根ジャンプ', '山小屋の屋根から飛び出す'], ['roofs', '屋根めぐり', '1回の滑走で屋根を2つ飛ぶ'], ['pipe', 'パイプライン', '太いパイプに乗る'], ['side', 'わき道めぐり', '1回の滑走でわき道を4本通る'], ['snow', '雪だるま荒らし', '1回の滑走で雪だるまを5体壊す'], ['birds', '鳥を追う', '雪面の鳥の群れに突っ込む'], ['cat', '圧雪車ごえ', '圧雪車を飛び越える']];
 // ---------- 形の部品 ----------
 const M = { wood: 0, snow: 1, wall: 2, win: 3, metal: 4, col: 5, stone: 6, red: 7, white: 8, black: 9, sign: 10, orange: 11, blue: 12, lamp: 13, plank: 14 };
 const cyl = (a, b, r0, r1, S = 8) => { const v = b.clone().sub(a), l = v.length(), g = new THREE.CylinderGeometry(r1, r0, l, S, 1, Math.max(r0, r1) < .2); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), v.normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
@@ -121,7 +121,8 @@ export class Resort {
   }
   // ---------- 道しるべ ----------
   posts() {
-    const L = []; for (const [d, u, i] of [[532, 9, 5], [946, 8, 6], [946, -9, 6]]) { const x = cx(d) + way(d) + u, z = -d, y = height(x, z); L.push([cyl(V(x, y - .4, z), V(x, y + 2.7, z), .08, .07, 7), 0], [box(2.1, .46, .07, x, y + 2.25, z - .05), 0], [quad([x - 1.04, y + 2.03, z + .03], [x + 1.04, y + 2.03, z + .03], [x + 1.04, y + 2.47, z + .03], [x - 1.04, y + 2.47, z + .03], row(i)), 10], [box(2.15, .1, .2, x, y + 2.53, z - .03), 1]); this.solid(x, y, z, .1, y + 2.6, '道しるべ'); } this.mesh(L, 0, 0, 0, [500, 980]);
+    const L = []; for (const b of BR) for (const k of [.3, .5, .7]) for (const s of [-1, 1]) { const d = b[0] + (b[1] - b[0]) * k, x = cx(d) + way(d) + brOff(b, d) + s * 3.9, y = height(x, -d); if (route(x, d).a < 3) continue; L.push([cyl(V(x, y - .3, -d), V(x, y + 1.5, -d), .035, .035, 6), b[3] ? 11 : 12]); } // わき道の目印: 橙は上の段、青は下の道
+    for (const [d, u, i] of [[532, 9, 5], [946, 8, 6], [946, -9, 6]]) { const x = cx(d) + way(d) + u, z = -d, y = height(x, z); L.push([cyl(V(x, y - .4, z), V(x, y + 2.7, z), .08, .07, 7), 0], [box(2.1, .46, .07, x, y + 2.25, z - .05), 0], [quad([x - 1.04, y + 2.03, z + .03], [x + 1.04, y + 2.03, z + .03], [x + 1.04, y + 2.47, z + .03], [x - 1.04, y + 2.47, z + .03], row(i)), 10], [box(2.15, .1, .2, x, y + 2.53, z - .03), 1]); this.solid(x, y, z, .1, y + 2.6, '道しるべ'); } this.mesh(L, 0, 0, 0, [345, 2702]);
   }
   // ---------- 雪から出た低木 ----------
   bushes() {
@@ -160,7 +161,7 @@ export class Resort {
     const L = [[box(3.4, .9, 2.1, -.1, 1.15, 0), 7], [box(1.5, 1.35, 1.95, .65, 2.2, 0), 9], [box(1.6, .14, 2.05, .65, 2.94, 0), 7], [box(1.5, .5, 1.9, -1.1, 1.8, 0), 9], [box(1.5, .12, 1.95, -1.1, 2.1, 0), 1]]; for (const z of [-1.55, 1.55]) { L.push([box(3.7, .75, .95, 0, .62, z), 9]); for (const x of [-1.85, 1.85]) L.push([new THREE.CylinderGeometry(.375, .375, .95, 12).rotateX(1.5708).translate(x, .62, z), 9]); for (let x = -1.8; x <= 1.8; x += .36) L.push([box(.07, .06, 1.02, x, 1.02, z), 4]); } L.push([box(.16, 1.0, 4.9, 2.75, .62, 0), 4], [box(.7, .16, .3, 2.3, .8, -.7), 4], [box(.7, .16, .3, 2.3, .8, .7), 4], [box(.9, .35, 4.6, -2.7, .35, 0), 4]); for (const z of [-.7, -.25, .25, .7]) L.push([box(.1, .14, .24, 1.42, 3.08, z), 13]); L.push([new THREE.CylinderGeometry(.11, .11, .2, 8).translate(-.1, 3.12, 0), 11]);
     this.catA = this.mesh(L, { iPos: new Float32Array(4) }, 1, 'p.xz=rot(-iPos.w)*p.xz;n.xz=rot(-iPos.w)*n.xz;vC=vec3(.5);', [2718, 2718]).geometry.attributes.iPos; this.cat_ = { x: 0, y: 0, z: 0, ax: 1, az: 0 };
   }
-  reset() { for (const o of [...this.S, ...this.Q]) o.k = o.t = 0; for (const f of this.F) f.t = 1e5; this.cnt = { snow: 0, roofs: new Set() }; this.air = null; this.onD = null; this.dirty = 1; for (const n of this.N) n.f = 0; }
+  reset() { for (const o of [...this.S, ...this.Q]) o.k = o.t = 0; for (const f of this.F) f.t = 1e5; this.cnt = { side: new Set(), snow: 0, roofs: new Set() }; this.air = null; this.onD = null; this.dirty = 1; for (const n of this.N) n.f = 0; }
   /** 1 コマ: 車、人、圧雪車を動かす。t は影とそろえた時計 */
   update(dt, t, d, who = []) {
     // 車は、ライバルが渡る所と前の車の手前で止まる(遊んでいる人の前で止まるのは「やさしい」だけ)
@@ -184,6 +185,7 @@ export class Resort {
     { const k = this.box(S, this.cat_, 3, 2.5, 3); if (k === 1 && !S.inv) return S.wipe('圧雪車に衝突', 0, p.z > this.cat_.z ? 1 : -1); if (k === 2 && !S.on && this.air && !this.air.cat) { this.air.cat = 1; win('cat', '圧雪車ごえ', 900); } }
     for (const n of this.N) if (n.f <= 0 && Math.abs(n.z - p.z) < 1.3) { const dx = p.x - n.x, r = Math.hypot(dx, p.z - n.z); if (r < .85 && p.y < n.y + 1.6) { n.f = 2.6; n.px = v.x * .5 - Math.sign(dx) * 2; n.pz = v.z * .5; v.multiplyScalar(.72); S.combo = 1; S.emit('bumpin', { x: n.x, y: n.y, z: n.z }); } }
     for (const f of this.F) if (f.t > 9e4 && Math.abs(f.z - p.z) < 26 && Math.hypot(f.x - p.x, f.z - p.z) < 20) { f.t = this.T; this.dirty = 1; S.emit('birds', { pan: clamp((f.x - p.x) / 12, -1, 1) }); if (Math.abs(f.x - p.x) < 7) f.near = 1; } else if (f.near && Math.abs(f.z - p.z) < 5) { f.near = 0; if (Math.abs(f.x - p.x) < 6) S.emit('goal', { k: 'birds' }); }
+    BR.forEach((b, i) => { const t = (d - b[0]) / (b[1] - b[0]); if (t > .5 && t < .56 && !this.cnt.side.has(i) && Math.abs(p.x - cx(d) - way(d) - brOff(b, d)) < 3.8) { this.cnt.side.add(i); S.addScore(200, b[3] ? '上の道' : 'わき道'); S.addFlow(.1); if (this.cnt.side.size === 4) S.emit('goal', { k: 'side' }); } });
     // 飛んでいる間に何を越えたか
     if (!S.on && !S.rail) { const a = this.air || (this.air = { d, r: {}, t: 0 }); a.t += 1 / 120; for (const [i, r] of ROADS.entries()) { const e = d - roadD(r, p.x); if (!a.r['r' + i] && a.pd !== undefined && Math.abs(p.x - r.x) < r.h && a.pr?.[i] < -4 && e >= -4) a.r['r' + i] = 1; if (a.r['r' + i] === 1 && e > 4) { a.r['r' + i] = 2; win('road', 'ロードギャップ', 600); } (a.pr ||= [])[i] = e; } CREEKS.forEach((c, i) => { const e = d - creekD(c, p.x); if (a.pc?.[i] < -2 && e >= -2) a.r['c' + i] = 1; if (a.r['c' + i] === 1 && e > 2) { a.r['c' + i] = 2; win('creek', 'クリークギャップ', 350); } (a.pc ||= [])[i] = e; }); a.pd = d; } else this.air = null;
     const k = S.on ? deckAt(p.x, p.z, p.y) : null, D = this.onD; if (k) { if (!D || D.D !== k.D) this.onD = { D: k.D, s0: k.s, s: k.s }; else D.s = k.s; } else if (D && !S.on && D.D.kind !== 'roof' && (() => { const [s, l] = loc(D.D, p.x, p.z); return s < D.D.L && Math.abs(l) < D.D.w + .3 && (D.s = s, true); })()); else if (D) { const q = D.D, full = D.s > q.L - 1.6; this.onD = null; if (q.kind === 'roof' && full && !S.on) { this.cnt.roofs.add(q.id); win('roof', '屋根ジャンプ', 500); if (this.cnt.roofs.size === 2) S.emit('goal', { k: 'roofs' }); } else if (q.kind === 'bridge' && full && D.s0 < 3) win('bridge', '木橋', 300); else if (q.kind === 'walk' && full && D.s0 < 12) win('walk', '木道を完走', 800); }
