@@ -1,20 +1,6 @@
-// 遊びの付け足し: 巻き戻し、つながる技の得点、人の吹き出し、転んだ理由
+// 遊びの付け足し: つながる技の得点、人の吹き出し、転んだ理由
 import * as THREE from 'three';
 const $ = i => document.getElementById(i), V3 = THREE.Vector3, PI = Math.PI;
-const SKIP = new Set(['gates', 'grid', 'K', 'ev', 'li']), CP = new Set(['rep', 'bestTrick']);
-const shot = S => { const o = {}; for (const k in S) { if (SKIP.has(k)) continue; const v = S[k]; o[k] = v instanceof V3 ? v.clone() : Array.isArray(v) ? v.map(q => Array.isArray(q) ? [...q] : q) : v && CP.has(k) ? { ...v } : v; } o.$g = S.gates.map(g => [g.hit, g.t]); return o; };
-const put = (S, o) => { for (const k in o) { if (k === '$g') continue; const v = o[k]; if (v instanceof V3 && S[k] instanceof V3) S[k].copy(v); else S[k] = v instanceof V3 ? v.clone() : Array.isArray(v) ? v.map(q => Array.isArray(q) ? [...q] : q) : v && CP.has(k) ? { ...v } : v; } S.gates.forEach((g, i) => { [g.hit, g.t] = o.$g[i]; }); S.ev.length = 0; };
-/** 直前の数秒を覚えておき、全員まとめて巻き戻す */
-export class Rewind {
-  constructor() { this.reset(1e9); }
-  reset(max) { this.H = []; this.t = 0; this.left = max; this.on = 0; this.to = 0; }
-  rec(dt, all, T, rt) { if (!all[0].go || all[0].fin) return; if ((this.t -= dt) > 0) return; this.t = .1; this.H.push({ s: all.map(shot), T, rt }); if (this.H.length > 75) this.H.shift(); }
-  can() { return !this.on && this.left > 0 && this.H.length > 8; }
-  /** 約 3.5 秒前。転んでいるときは、ぶつかる 1.6 秒以上前まで */
-  start() { const H = this.H; let i = H.length - 1; while (i > 0 && H[i].s[0].crash > 0) i--; i = Math.max(0, i - (i < H.length - 1 ? 18 : 34)); while (i > 0 && (H[i].s[0].crash > 0 || H[i].s[0].inv > .5 && i > 6)) i--; this.to = i; this.i = H.length - 1; this.sp = Math.max(18, (this.i - i) / .85); this.on = 1; this.left--; }
-  /** 1 コマ巻き戻す。終わったら戻った時点の記録を返す */
-  play(dt, all) { const H = this.H; this.i = Math.max(this.to, this.i - this.sp * dt); const a = Math.floor(this.i), f = this.i - a; put(all[0], H[a].s[0]); all.forEach((S, k) => { if (k) put(S, H[a].s[k]); const n = H[Math.min(H.length - 1, a + 1)].s[k]; if (S.p.distanceTo(n.p) < 12) S.p.lerp(n.p, f); }); if (this.i > this.to) return null; all.forEach((S, k) => put(S, H[a].s[k])); H.length = a + 1; this.on = 0; return H[a]; }
-}
 /** 空中とレールの上で増えていく得点。1.5 秒以内に次の技へつなぐと、ひと続きになる */
 export class Live {
   constructor(GRAB) { this.G = GRAB; this.reset(); }
@@ -38,7 +24,7 @@ export class Talk {
     for (const b of this.B) { let v = (b.t -= dt) > 0; if (v) { const p = this.pos(b.who, this.p), D = p.distanceTo(cam.position); p.project(cam); v = p.z < 1 && Math.abs(p.x) < .96 && Math.abs(p.y) < .94 && D > 2.5 && D < 60; if (v) { b.e.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; b.e.style.opacity = Math.min(1, b.t * 4); } } if (b.e.hidden === v) b.e.hidden = !v; } }
 }
 const FALL = [[/着地/, 'からまった', '着地の前に、板を進む向きへ戻す'], [/木に/, '木に抱きついた', '木は小山の上に立っている。掘れた道をたどる'], [/岩/, '岩は動かない', '早めにブレーキで向きを変える'], [/車|バス/, '道路は左右を見て', '手前の台か屋根から飛び越えられる'], [/圧雪/, '圧雪車は止まれない', '高く飛べば越えられる'], [/体当たり/, '押し負けた', 'ブースト中なら転ばされない'], [/山小屋|煙突/, '屋根のふちに注意', '雪の坂の正面から上る']];
-export function crashText(why, rw) { const q = FALL.find(f => f[0].test(why || '')) || [0, 'バランスを崩した', 'スピードを落として立て直す'], e = $('crashT'); e.children[0].textContent = why || '転倒'; e.children[1].textContent = q[1]; e.children[2].textContent = q[2]; e.children[3].textContent = rw; e.className = 'on'; }
+export function crashText(why) { const q = FALL.find(f => f[0].test(why || '')) || [0, 'バランスを崩した', 'スピードを落として立て直す'], e = $('crashT'); e.children[0].textContent = why || '転倒'; e.children[1].textContent = q[1]; e.children[2].textContent = q[2]; e.className = 'on'; }
 export const crashOff = () => { $('crashT').className = ''; };
 /** カメラの距離: 名前, 後ろへの倍率, 高さ, 見る点を下げる量 */
 export const VIEW = [['近い', .82, -.35, 0], ['標準', 1, 0, 0], ['遠い', 1.75, 1.5, -.4], ['見下ろし', 2.25, 6.2, -2.2]];

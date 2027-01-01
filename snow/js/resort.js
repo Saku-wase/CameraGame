@@ -162,8 +162,6 @@ export class Resort {
     this.catA = this.mesh(L, { iPos: new Float32Array(4) }, 1, 'p.xz=rot(-iPos.w)*p.xz;n.xz=rot(-iPos.w)*n.xz;vC=vec3(.5);', [2718, 2718]).geometry.attributes.iPos; this.cat_ = { x: 0, y: 0, z: 0, ax: 1, az: 0 };
   }
   reset() { for (const o of [...this.S, ...this.Q]) o.k = o.t = o.me = 0; for (const b of this.Bs) b.t = -9; for (const f of this.F) f.t = 1e5; this.cnt = { side: new Set(), snow: 0, roofs: new Set() }; this.air = null; this.onD = null; this.dirty = 1; for (const n of this.N) n.f = 0; }
-  /** 巻き戻したとき: その後に壊したものを元へ戻す */
-  back(T) { for (const o of [...this.S, ...this.Q]) if (o.k && o.kt > T) { o.k = o.t = 0; } this.cnt.snow = this.S.filter(o => o.k && o.me).length; for (const f of this.F) if (f.t < 9e4 && f.t > T) f.t = 1e5; for (const b of this.Bs) if (b.t > T) b.t = -9; this.air = null; this.onD = null; this.dirty = 1; }
   /** 1 コマ: 車、人、圧雪車を動かす。t は影とそろえた時計 */
   update(dt, t, d, who = []) {
     // 車は、ライバルが渡る所と前の車の手前で止まる(遊んでいる人の前で止まるのは「やさしい」だけ)

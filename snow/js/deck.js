@@ -15,7 +15,7 @@ function plank(d, u, L, w, kind) { const f = frame(d, u), n = Math.ceil(L), T = 
 export function layDecks() {
   DECKS.length = 0; B.clear();
   roof(200, 31); roof(758, 17); roof(1346, 20, 11, 4.2); roof(2549, -16);
-  for (const [d, u] of [[316, 4], [316, -17], [1389, -9], [1389, 10], [2397, 6], [2397, 24]]) plank(d, u, 14, 1.5, 'bridge');
+  for (const [d, u] of [[316, 4], [316, -17], [1389, -9], [1389, 10], [2392, 6], [2392, 24]]) plank(d, u, 14, 1.5, 'bridge');
   plank(2146, -15, 88, 1.5, 'walk');
   for (const D of DECKS) for (let s = D.a - 22; s < D.L + (D.kind === 'roof' ? 24 : 6); s += 4) { const p = D.P(s, 0); KEEP.push([p[0], -p[2], D.w + 3]); }
 }

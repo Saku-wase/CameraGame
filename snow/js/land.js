@@ -3,7 +3,7 @@ import { W, cx, width, height, way, route, SEC, WAVE } from './world.js';
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const PAD = { ridge: 26, pipe: 30, step: 14, gorge: 24, bank: 26, wood: 0, rock: 0 };
 /** 崖の段: [d, 横の中心からの巻き道の位置]。巻き道だけは段差がなく、なだらかに下りられる */
-export const STEPS = [[982, -15], [1024, 16], [1066, -14]], SH = 5.6, SP = 42;
+export const STEPS = [[982, -15], [1024, 16], [1066, -14]], SH = 3.6, SP = 42;
 export const lip = (sd, u) => sd + 2.2 * Math.sin(u * .23 + sd) + 1.1 * Math.sin(u * .61 + sd * .3);
 const wob = (x, d) => Math.sin(x * .31 + d * .17) * .5 + Math.sin(d * .43 - x * .12) * .3 + Math.sin(x * .9 + d * .71) * .2;
 /** 足す高さ。v は道の中心からの横のずれ */
@@ -25,13 +25,31 @@ export const iceAt = (x, d) => { const m = W.m, u = (x - m.x0) / m.cell, v = (d 
 /** コースを横切る車道 {d, h: 中心から端まで}。中心線は roadD(r, x) */
 export const ROADS = [{ d: 791, h: 92 }, { d: 2583, h: 96 }];
 /** 雪の下を流れる沢 [d, 深さ]。飛び越えるか、木橋を渡る */
-export const CREEKS = [[323, 3.6], [1396, 3.4], [2404, 4.0]];
+export const CREEKS = [[323, 3.6], [1396, 3.4], [2399, 3.0]];
 export const roadD = (r, x) => r.d + 5 * Math.sin((x - r.x) / 34), creekD = (c, x) => c[0] + 2.4 * Math.sin((x - cx(c[0])) * .11 + c[0]) + .8 * Math.sin(x * .37);
 function cut(L, A, hit, dh) {
   const m = W.m, n = m.nx, c = m.cell, each = (d0, d1, x0, x1, f) => { for (let j = Math.round((d0 - m.d0) / c); j <= (d1 - m.d0) / c; j++) for (let i = Math.max(3, Math.round((x0 - m.x0) / c)); i < Math.min(n - 3, (x1 - m.x0) / c); i++) f(j * n + i, m.x0 + i * c, m.d0 + j * c); }, put = (q, h) => { dh[q] += h - L[q]; L[q] = h; hit[q] = 1; };
   for (const r of ROADS) { r.x = cx(r.d); const N = Math.ceil(r.h + 24), H = [], S = []; for (let i = -N; i <= N; i++) H.push(height(r.x + i, -roadD(r, r.x + i))); for (let i = 0; i < H.length; i++) { let s = 0, k = 0; for (let e = -14; e <= 14; e++) { const w = 15 - Math.abs(e); s += H[Math.min(H.length - 1, Math.max(0, i + e))] * w; k += w; } S.push(s / k); } r.y = x => { const t = Math.min(H.length - 1.01, Math.max(0, x - r.x + N)), i = t | 0; return S[i] + (S[i + 1] - S[i]) * (t - i); };
     each(r.d - 18, r.d + 18, r.x - r.h - 10, r.x + r.h + 10, (q, x, d) => { const e = Math.abs(d - roadD(r, x)), k = (1 - ss(4.9, 10, e)) * (1 - ss(r.h, r.h + 9, Math.abs(x - r.x))); if (k > 0) put(q, L[q] + (r.y(x) - L[q]) * k); }); }
   for (const k of CREEKS) { const X = cx(k[0]), w = width(k[0]) * .95; each(k[0] - 12, k[0] + 12, X - w, X + w, (q, x, d) => { const e = Math.abs(d - creekD(k, x)), g = (1 - ss(1.5, 4.2, e)) * (1 - ss(w * .8, w, Math.abs(x - X))); if (g > .01) { put(q, L[q] - k[1] * g); A[q * 4 + 2] *= 1 - ss(.15, .5, g); } }); }
+}
+/** 洞窟の手前の急カーブをゆるい弧に引き直し、道幅を広げ、段差とジャンプ台をならす。氷壁の落ち口も丸める。ほかの造成より先に一度だけ呼ぶ */
+export function reroute(cave) {
+  const m = W.m, L = W.loc, A = W.auxL, n = m.nx, c = m.cell, C0 = [...m.cx], D0 = 1380, D1 = 1700, old = d => { const t = d / 10, i = Math.min(C0.length - 2, t | 0); return C0[i] + (C0[i + 1] - C0[i]) * (t - i); };
+  const a = C0[138], b = C0[170], s = (C0[139] - C0[137]) / 20 * (D1 - D0); for (let i = 138; i <= 170; i++) { const t = (i - 138) / 32, q = t * t; m.cx[i] = a * (2 * q * t - 3 * q + 1) + s * (q * t - 2 * q + t) + b * (3 * q - 2 * q * t); }
+  const sh = d => d <= D0 || d >= D1 ? 0 : cx(d) - old(d), fade = u => 1 - ss(110, 330, Math.abs(u)), wide = d => .28 * ss(1410, 1470, d) * (1 - ss(1615, 1652, d));
+  const J = d => Math.round((d - m.d0) / c), sh4 = (T, W0) => { for (let i = 0; i < T.length; i += W0) { const d = -T[i + 2]; if (d <= D0 || d >= D1) continue; const u = T[i] - old(d), y = height(T[i], T[i + 2]); T[i] += sh(d) * fade(u) + u * .2 * (wide(d) / .28) * (1 - ss(20, 60, Math.abs(u))); T[i + 1] -= y; } };
+  for (const T of [W.trees, W.rocks]) sh4(T, 4);
+  const row = new Float32Array(n), ar = new Uint8Array(n * 4); for (let j = J(D0); j <= J(D1); j++) { const d = m.d0 + j * c, D = sh(d), K = wide(d); row.set(L.subarray(j * n, j * n + n)); ar.set(A.subarray(j * n * 4, j * n * 4 + n * 4));
+    for (let i = 0; i < n; i++) { const u = m.x0 + i * c - cx(d), t = Math.min(n - 3.001, Math.max(1, i - (D * fade(u) + u * K * (1 - ss(10, 52, Math.abs(u)))) / c)), k = t | 0, f = t - k, [p, q, r, s] = [row[k - 1], row[k], row[k + 1], row[k + 2]]; L[j * n + i] = q + .5 * f * (r - p + f * (2 * p - 5 * q + 4 * r - s + f * (3 * (q - r) + s - p))); for (let e = 0; e < 3; e++) A[(j * n + i) * 4 + e] = ar[k * 4 + e] * (1 - f) + ar[k * 4 + 4 + e] * f; } }
+  for (let i = 146; i < 165; i++) m.w[i] *= 1 + .35 * ss(1450, 1480, i * 10) * (1 - ss(1620, 1650, i * 10));
+  // 縦の凹凸をならす
+  const H = [], j0 = J(1500), j1 = J(1710); for (let j = j0; j <= j1; j++) H.push(height(cx(m.d0 + j * c), -(m.d0 + j * c))); H.forEach((h, k) => { const d = m.d0 + (j0 + k) * c, e = ss(1525, 1545, d) * (1 - ss(1672, 1700, d)); if (!e) return; let q = 0, w = 0; for (let g = -14; g <= 14; g++) { const v = H[k + g]; if (v === undefined) continue; const z = Math.exp(-g * g / 60); q += v * z; w += z; } const D = (q / w - h) * e; for (let i = 0; i < n; i++) L[(j0 + k) * n + i] += D * (1 - ss(14, 30, Math.abs(m.x0 + i * c - cx(d)))); }); m.kick = m.kick.filter(k => k[0] !== 1556);
+  // 氷壁: 垂直の縁をなくし、丸い落ち込みから斜面へつなぐ
+  { const e = J(2016), h0 = height(cx(2016), -2016); let t = h0; for (let j = e; j <= J(2190); j++) { const d = m.d0 + j * c; t -= c * .80 * Math.min(1, Math.max(0, (d - 2018) / 66)); for (let i = 0; i < n; i++) { const q = j * n + i, g = t - L[q]; if (g > 0) L[q] += g * (1 - ss(50, 84, Math.abs(m.x0 + i * c - cx(d)))); } } }
+  for (const T of [W.trees, W.rocks]) for (let i = 0; i < T.length; i += 4) { const d = -T[i + 2]; if (d > D0 && d < D1) T[i + 1] += height(T[i], T[i + 2]); else if (d > 2016 && d < 2190) T[i + 1] = Math.max(T[i + 1], height(T[i], T[i + 2]) - .05 * T[i + 3]); }
+  // 氷の洞窟の入り口側も、同じだけ横へ動かす
+  for (const k of ['inner', 'outer', 'icicle']) { const P = cave.geo[k].attributes.position, N = cave.geo[k].attributes.normal; for (let i = 0; i < P.count; i++) { const d = -P.getZ(i), g = (sh(d + 1) - sh(d - 1)) / 2, x = N.getX(i), y = N.getY(i), z = N.getZ(i) + g * x, l = Math.hypot(x, y, z) || 1; P.setX(i, P.getX(i) + sh(d)); N.setXYZ(i, x / l, y / l, z / l); } } for (const h of cave.meta.holes) h[1] += sh(h[0]);
 }
 export function shapeLand() {
   const m = W.m, L = W.loc, A = W.auxL, n = m.nx, c = m.cell, hit = new Uint8Array(L.length), dh = new Float32Array(L.length), o = {};

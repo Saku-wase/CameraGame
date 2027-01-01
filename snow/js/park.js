@@ -13,7 +13,7 @@ export const LAY = [
   { d: 2998, u: 9.5, L: 28, t: 'rainbow', w: .42, c: 0 }, { d: 3070, u: -12, L: 34, t: 'log', w: .24 }, { d: 3190, u: 4, L: 30, t: 'rail', w: .14, c: 1 },
 ];
 export const NAME = { log: '丸太', pipe: 'パイプライン', fence: '木の柵', box: 'ボックス', rail: 'レール', kink: 'キンクレール', wave: 'ウェーブボックス', rainbow: 'レインボーボックス' };
-const KICK = [[2836, -11, 2.1, 8], [2836, 10, 3.0, 9]], ROLL = { d: 3050, u: 5, n: 3, p: 16, h: 1.0, w: 7 };
+const KICK = [[2836, -11, 1.5, 8], [2836, 10, 2.1, 9]], ROLL = { d: 3050, u: 5, n: 3, p: 16, h: 1.0, w: 7 };
 /** 高さデータにキッカーとウェーブを足す(地形を読み込んだ直後に一度だけ) */
 export function shapePark() {
   const m = W.m, at = (d0, d1, f) => { for (let j = Math.floor((d0 - m.d0) / m.cell); j <= (d1 - m.d0) / m.cell; j++) for (let i = 0; i < m.nx; i++) { const d = m.d0 + j * m.cell, u = m.x0 + i * m.cell - cx(d), h = f(d, u); if (h) W.loc[j * m.nx + i] += h; } };
