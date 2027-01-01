@@ -71,11 +71,11 @@ void main(){
   vec3 r1=texture2D(tRockN,P.zy*rs1).rgb,r2=texture2D(tRockN,P.xz*rs1).rgb,r3=texture2D(tRockN,P.xy*rs1).rgb;
   vec3 Nr=normalize(N+vec3(0.,r1.g*2.-1.,r1.r*2.-1.)*w.x*.9+vec3(r2.r*2.-1.,0.,r2.g*2.-1.)*w.y*.9+vec3(r3.r*2.-1.,r3.g*2.-1.,0.)*w.z*.9);float rr=dot(vec3(r1.b,r2.b,r3.b),w);
   // 岩棚に残る雪
-  float led=smoothstep(.50,.72,Nr.y+(n2.g-.5)*.35+bed*1.5);ra*=1.-bed*1.3*wl;
+  float led=smoothstep(.50,.72,mix(Nr.y,N.y-gul*.25,.85*sat((dist-500.)/1400.))+(n2.g-.5)*.35*nr+bed*1.5);ra*=1.-bed*1.3*wl;
   Surf s;s.P=P;s.N=Nr;s.V=V;s.alb=ra*vec3(.88,.92,1.);s.rough=mix(.62,.95,rr);s.metal=0.;s.ao=aux.g;s.sss=0.;s.coat=0.;s.sheen=0.;s.sssCol=vec3(0.);
   vec3 rc=shadeObj(s,sun,aux);c=mix(c,rc,rk*(1.-led*.92));}
  // 遠くの森
- if(dist>380.){float f=smoothstep(1950.,1650.,P.y+(n0.g-.5)*500.)*smoothstep(.40,.52,n1.g+.12*n0.r)*(1.-smoothstep(.34,.5,slope));f*=sat((dist-380.)/300.)*(1.-aux.b);if(inLoc(lp))f=0.;
+ if(dist>380.){float f=smoothstep(1950.,1650.,P.y+(n0.g-.5)*500.)*smoothstep(.40,.52,n1.g+.12*n0.r)*(1.-smoothstep(.34,.5,slope));float lw=inLoc(lp)?smoothstep(3040.,3190.,-P.z+(n1.r-.5)*160.):1.;f*=sat((dist-380.)/300.)*lw;
   c=mix(c,vec3(.030,.045,.043)*(skyAmb(N)*2.+uSunCol*sun*sat(nl)*.9)+c*.12,f*.85);}
  // ---- 氷の床(洞窟)と水中のコースティクス
  float ice=max(cave*(1.-smoothstep(.43,.55,n1.g*.75+n2.g*.32)),0.);
