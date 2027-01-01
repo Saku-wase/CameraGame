@@ -23,7 +23,7 @@ export function growWoods({ tree, rock, busy, nearRail, G }) {
   // うろの両脇は固い
   { const H = HOLLOW; for (let s = 0; s <= H.L; s += 1.1) for (const k of [-1, 1]) { const d = H.d + s, x = cx(d) + H.u + k * (H.R + .55), y = height(x, -d); W.objs.push([x, y - 1, -d, .62, y + 3.6, '大木', 0]); } }
 }
-const BARK = `float gr=texture2D(tNoise,vP.xz*.21+vP.y*.13).g;if(vM<.5){vec4 t=tx(vUv,0.);s.alb=t.rgb*(.8+.6*gr);N=bumpN(N,vP,t.a*.09);float sn=smoothstep(.55,.82,N.y+(texture2D(tNoise,vP.xz*.5).g-.5)*.8);float mo=smoothstep(.45,.7,gr)*(1.-sn)*smoothstep(-.3,.5,N.y);s.alb=mix(s.alb,vec3(.10,.13,.035),mo*.6);s.alb=mix(s.alb,vec3(.88,.91,.95),sn);s.rough=.85;}
+const BARK = `float gr=texture2D(tNoise,vP.xz*.21+vP.y*.13).g;if(vM<.5){vec4 t=tx(vUv,0.);s.alb=t.rgb*(.8+.6*gr);vec3 G=N;N=bumpN(N,vP,t.a*.06);float sn=smoothstep(.55,.80,G.y+(t.a-.5)*.22+(texture2D(tNoise,vP.xz*.5).g-.5)*.8);float mo=smoothstep(.45,.7,gr)*(1.-sn)*smoothstep(-.3,.5,G.y);s.alb=mix(s.alb,vec3(.10,.13,.035),mo*.6);s.alb=mix(s.alb,vec3(.88,.91,.95),sn);s.rough=.85;}
  else if(vM<1.5){vec4 t=tx(vUv*vec2(.7,.35),1.);s.alb=t.rgb*vec3(.72,.46,.28)*(.55+.7*gr);N=bumpN(N,vP,t.a*.06);s.rough=.9;s.ao=.6;}
  else if(vM<2.5){float q=length(vUv-.5)*2.;s.alb=mix(vec3(.74,.47,.24),vec3(.40,.22,.10),smoothstep(.15,.85,fract(q*46.+gr*2.5)));s.alb*=(.75+.5*gr)*(.55+.45*smoothstep(.02,.10,abs(fract(atan(vUv.y-.5,vUv.x-.5)*2.9+gr*.6)-.5)));s.rough=.9;}
  else{s.alb=vec3(.90,.925,.955);s.rough=.62;s.sss=.45;s.sssCol=vec3(.35,.5,.75);vec4 a=texture2D(tNoise,vP.xz*.7);N=normalize(N+vec3(a.r-.5,0.,a.g-.5)*.5);}`;
@@ -78,7 +78,7 @@ export function resetWoods() { if (!herd) return; herd.L = herd.H.map(([d, u], i
 /** 毎コマ。S: 滑走者 emit される 'deer' は、近くで鹿が逃げたとき */
 export function stepWoods(S, dt) {
   if (grip) { const g = grip, r = g.r, z = S.rail === r; if (z) g.s = S.rs; else if (S.dist < 1900) g.s = 1.5; const q = Math.min(g.s, r.L); g.A.set([r.x0 + r.tx * q - (z ? r.tz * S.rl : 0), r.y(q), r.z0 + r.tz * q + (z ? r.tx * S.rl : 0), r.yaw + (z ? S.spin : 0)]); g.a.needsUpdate = true; }
-  const on = S.dist > D0 - 260 && S.dist < D1 + 60; const far = S.dist > D0 - 420 && S.dist < D1 + 190; for (const m of parts) m.visible = far; if (shaft) shaft.visible = on; if (!herd) return; if (!on) return;
+  const on = S.dist > D0 - 260 && S.dist < D1 + 60; const far = S.dist > D0 - 420 && S.dist < D1 + 190; for (const m of parts) m.visible = far; if (shaft) shaft.visible = on; if (on && S.dist > D0 && !S.fin && Math.random() < dt * .10) S.emit('owl'); if (!herd) return; if (!on) return;
   herd.L.forEach((q, i) => { const a = q.x - S.p.x, b = q.z - S.p.z, r = Math.hypot(a, b); if (!q.go && r < 26 + S.speed * .5) { q.go = 1; if (S.ev && r < 40) S.emit('deer'); } if (q.go) { q.v = Math.min(10.5, q.v + 14 * dt); const w = Math.atan2(-.55, q.s), e = Math.atan2(Math.sin(w - q.yaw), Math.cos(w - q.yaw)); q.yaw += e * Math.min(1, dt * 5); q.x += Math.cos(q.yaw) * q.v * dt; q.z += Math.sin(q.yaw) * q.v * dt; q.ph += q.v * dt * 1.15; }
     herd.A.set([q.x, height(q.x, q.z), q.z, q.yaw], i * 4); herd.K.set([q.ph, Math.min(1, q.v / 7)], i * 2); });
   for (const k of ['iPos', 'iRun']) herd.m.geometry.attributes[k].needsUpdate = true;

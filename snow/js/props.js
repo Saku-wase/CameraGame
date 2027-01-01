@@ -220,7 +220,7 @@ export function park(scene, shadow, R) {
    else if(m==1){float st=step(.5,fract((vUv.x+vUv.y*.6)*.25));s.alb=mix(main_,vec3(.93,.50,.02),st*step(.18,vUv.y)*step(vUv.y,.82)*.95);s.rough=.42;s.coat=.4;}
    else if(m==2){float sc=smoothstep(.45,.75,texture2D(tNoise,vec2(vUv.x*.02,vUv.y*2.3)).g);s.alb=mix(vec3(.62,.66,.70),main_,step(abs(vUv.y-.5),.10));s.alb*=1.-.22*sc;s.rough=.3+.25*sc;s.coat=.5;}
    else if(m==3){s.alb=vec3(.90,.925,.955);s.rough=.62;s.sss=.45;s.sssCol=vec3(.35,.5,.75);vec4 a=texture2D(tNoise,vP.xz*.55),b=texture2D(tNoise,vP.xz*3.1);N=normalize(N+vec3(a.r-.5+.5*(b.g-.5),0.,a.g-.5+.5*(b.r-.5))*.55);}
-   else if(m==4){float gr=texture2D(tNoise,vec2(vUv.x*.08,vUv.y*2.)).g;vec4 t=tx(vec2(vUv.y*2.,vUv.x*.7),0.);s.alb=t.rgb*(.7+.7*gr);N=bumpN(N,vP,t.a*.05);float sn=smoothstep(.50,.72,texture2D(tNoise,vP.xz*.45).g)*smoothstep(.55,.2,N.y)*step(0.,N.y);s.alb=mix(s.alb,vec3(.88),sn);s.rough=.8;}
+   else if(m==4){float gr=texture2D(tNoise,vec2(vUv.x*.08,vUv.y*2.)).g;vec4 t=tx(vec2(vUv.y*2.,vUv.x*.7),0.);s.alb=t.rgb*(.7+.7*gr);vec3 G=N;N=bumpN(N,vP,t.a*.03);float sn=smoothstep(.50,.72,texture2D(tNoise,vP.xz*.45).g)*smoothstep(.55,.2,G.y)*step(0.,G.y);s.alb=mix(s.alb,vec3(.88),sn);s.rough=.8;}
    else if(m==5){s.alb=mix(vec3(.42,.28,.15),vec3(.60,.43,.25),step(.5,fract(vUv.x*7.)));s.rough=.8;}
    else if(m==6){s.alb=vec3(.05,.22,.72);s.rough=.6;if(nn.g<.34)discard;}
    else s.alb=texture2D(tSign,vUv).rgb;`, { tSign: { value: t } }); CULL.length = k0; // 丸太は上の斜面にもあるので常に描く

@@ -15,9 +15,9 @@ export const RIVALS = [
 /** ライバルごとに得意な道(LANE の番号)。0 番手は真ん中を速く滑る */
 const PATHS = [[1, 5, 11], [0, 2, 4, 7, 8, 10], [1, 3, 5, 7, 9], [0, 3, 5, 6, 9, 11], [2, 4, 6, 8, 10]];
 export const LEVEL = {
-  rookie: { n: 'ルーキー', base: -3.0, rub: .9, boost: .12, aggr: .4, wob: 1, nerve: 0, dash: .2 },
-  pro: { n: 'プロ', base: -.95, rub: .7, boost: .45, aggr: .8, wob: .5, nerve: .5, dash: .55 },
-  legend: { n: 'レジェンド', base: .0, rub: .4, boost: .75, aggr: 1.2, wob: .2, nerve: 1, dash: .9 },
+  rookie: { n: 'ルーキー', base: -3.0, rub: .9, boost: .12, aggr: .4, wob: 1, nerve: 0, dash: .2, sw: 0 },
+  pro: { n: 'プロ', base: -.95, rub: .7, boost: .45, aggr: .8, wob: .5, nerve: .5, dash: .55, sw: .5 },
+  legend: { n: 'レジェンド', base: .0, rub: .4, boost: .75, aggr: 1.2, wob: .2, nerve: 1, dash: .9, sw: 1 },
 };
 const SLOT = [-3, 3, -5.6, 5.6, 0], ROW = [0, 0, 0, 0, 5];
 export class Race {
@@ -52,13 +52,15 @@ export class Race {
       const i = bot(S, { rail: false, trick: !!d.trick && L.base > -2, nerve: L.nerve, off, wide: false, br: PATHS[r.i % PATHS.length] }); i.steer = clamp(i.steer + Math.sin(this.t * 1.3 + r.i * 2) * .10 * L.wob * d.wob, -1, 1);
       // 横に並んだプレイヤーへ寄せる
       const gx = me.p.x - S.p.x, gz = S.p.z - me.p.z; if (r.cd <= 0 && S.on && me.on && Math.abs(gz) < 2.4 && Math.abs(gx) < 5 && Math.abs(gx) > .9 && D > 60) { r.cd = 6 + 10 * this.rn(); if (this.rn() < d.aggr * L.aggr) r.atk = .7; } if (r.atk > 0) { r.atk -= dt; if (S.on && (!inForest(D, 0, S.p.x) || Math.abs(gx) < 2)) i.steer = clamp(gx * .5, -1, 1); }
+      // 横っ飛び: 並んだプレイヤーへの体当たりと、木や岩の直前の回避
+      r.sd = (r.sd || 0) - dt; if (L.sw && S.on && r.sd <= 0 && sp > 9) { const k = Math.abs(gz) < 1.5 && Math.abs(gx) > 1 && Math.abs(gx) < 3.4, a = Math.atan2(S.v.x, -S.v.z); if (r.atk > 0 && k && !inForest(D, 0, S.p.x)) { r.sd = 5; if (this.rn() < L.sw) i.swipe = gx > 0 ? 'r' : 'l'; } else if (S.ahead(a, 6)) { r.sd = 1.5; if (this.rn() < L.sw * .8) i.swipe = i.steer > 0 ? 'r' : 'l'; } }
       if (S.on && !inForest(D + 25, 25, S.p.x) && S.flow > .4 && Math.abs(i.steer) < .35 && this.rn() < dt * L.boost) i.boostHit = true; else if (!(D > 1480 && D < 1700)) i.boostHit = false; if (S.sw && S.on && S.onT > .4) i.grab = !S.gp;
       // 速さの調整: 地力+差に応じた小さな補正。急に追いつく・待つことはない
       const gap = me.dist - S.dist; S.push = S.fin ? 0 : L.base + d.pace + clamp(gap / 90, -.6, 1) * L.rub; if (S.push < 0) S.push *= clamp((sp - 11) / 7, 0, 1); r.inp = i;
     }
   }
   step(H) {
-    if (!this.on) return; for (const r of this.R) if (r.inp) { r.S.step(H, r.inp); if (r.S.bump) r.S._b = Math.max(r.S._b || 0, r.S.bump); r.inp.jumpUp = r.inp.boostHit = false; }
+    if (!this.on) return; for (const r of this.R) if (r.inp) { r.S.step(H, r.inp); if (r.S.bump) r.S._b = Math.max(r.S._b || 0, r.S.bump); r.inp.jumpUp = r.inp.boostHit = false; r.inp.swipe = ''; }
     const A = this.all, ok = S => S.go && S.crash <= 0 && !S.rail; for (const S of A) { S.hitT -= H; S.dN = 0; }
     for (let a = 0; a < A.length; a++) for (let b = a + 1; b < A.length; b++) {
       const P = A[a], Q = A[b], dz = P.p.z - Q.p.z; if (Math.abs(dz) > 18 || !ok(P) || !ok(Q)) continue; const dx = P.p.x - Q.p.x, dy = P.p.y - Q.p.y, r = Math.hypot(dx, dz);

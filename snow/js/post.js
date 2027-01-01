@@ -19,7 +19,7 @@ export class Post {
     this.vol = mk(SHADOW + H + `float cvH(vec3 p){float y=uHoles[1].z+2.+(-p.z-1554.)*-.144;return p.y>y+2.?0.:caveIn(p)*smoothstep(y+2.,y-1.,p.y);}
      float dens(vec3 p){float d=-p.z;float gh=p.y-uRider.y+ (uRider.z-p.z)*.0;vec3 q=p*.02+vec3(uTime*.05,0.,uTime*.03);float n=texture2D(tNoise,q.xz+q.y*.35).g*.65+texture2D(tNoise,q.zx*2.3-q.y*.8+uTime*.01).r*.5;float hz=smoothstep(.45,.95,n);
       float th=terrainLo(p.xz);float h=max(p.y-th,0.);float drift=exp(-h*.55)*smoothstep(.55,.85,texture2D(tNoise,p.xz*vec2(.045,.018)-uTime*vec2(.10,.02)).g)*.012;float cv=cvH(p);
-      return ((.0008+.0024*hz)*exp(-h*.035)*uMist+drift)*(1.-cv)+cv*(.007+.010*hz);}
+      return ((.0008+.0024*hz)*exp(-h*.035)*uMist+drift*min(uMist,1.))*(1.-cv)+cv*(.007+.010*hz);}
      void main(){float z=texture2D(tD,vUv).r;vec3 P=wp(vUv,z);vec3 v=P-uCam;float L=length(v);v/=L;float M=min(L,320.);float j=ign(gl_FragCoord.xy);vec3 S=vec3(0.);float T=1.;float mu=dot(v,uSunDir);float ph=hg(mu,.72)*.52+hg(mu,.25)*.35+.02;vec3 am=(uZen+uHor)*.27+uGlow*.10;float pt=0.;
       for(int i=0;i<VOL_N;i++){float f=(float(i)+j)/float(VOL_N);float t=M*f*f*.92+M*f*.08;float dt=t-pt;pt=t;vec3 p=uCam+v*t;float s=dens(p);vec3 a=auxAt(p.xz);float sun=smoothstep(-.04,.09,uSunTan-a.r+max(p.y-terrainLo(p.xz),0.)*.004);
        vec4 q=uSM1*vec4(p,1.);vec2 e=abs(q.xy-.5);if(max(e.x,e.y)<.49&&q.z<1.)sun*=texture(tSh1,vec3(q.xy,q.z-.001));float cv=cvH(p);float bm=0.;if(cv>.01)for(int k=0;k<3;k++){vec4 h=uHoles[k];vec2 q=vec2((-p.z-h.x)/(h.w*.8),(p.x-h.y+(h.z-p.y)*.12)/4.6);bm+=smoothstep(1.25,.35,length(q));}vec3 li=cv*bm*(uZen*1.6+uHor*1.5+uSunCol*.10)*.62+uSunCol*sun*ph+am*mix(1.,.16,cv)+cv*vec3(.02,.09,.14)*.5;float tr=exp(-s*dt);S+=T*(1.-tr)*li;T*=tr;}
