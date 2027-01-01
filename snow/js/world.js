@@ -5,13 +5,15 @@ async function gz(f) {
   const r = await fetch(url(f)); if (!r.ok) throw new Error(f + ' ' + r.status);
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
+/** 画像を画素の並びとして読む */
+async function pix(f) { const im = await createImageBitmap(await (await fetch(url(f))).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(im.width, im.height).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); const r = c.getImageData(0, 0, im.width, im.height); im.close(); return r; }
 const json = f => fetch(url(f)).then(r => r.json());
 function un16(buf, w, h, lo, hi) {
   const b = new Uint8Array(buf), n = w * h, o = new Float32Array(n), k = (hi - lo) / 65535;
   for (let y = 0, i = 0; y < h; y++) { let a = 0; for (let x = 0; x < w; x++, i++) { a = (a + (b[i] << 8) + b[n + i]) & 65535; o[i] = lo + a * k; } }
   return o;
 }
-function planar(buf, n, ch) { const b = new Uint8Array(buf), o = new Uint8Array(n * 4).fill(255); for (let c = 0; c < ch; c++) for (let i = 0; i < n; i++) o[i * 4 + c] = b[c * n + i]; return o; }
+function planar(buf, n, ch) { const b = buf.data, o = new Uint8Array(n * 4).fill(255); for (let c = 0; c < ch; c++) for (let i = 0; i < n; i++) o[i * 4 + c] = b[(c * n + i) * 4]; return o; }
 const TY = { pos: Float32Array, uv: Float32Array, nor: Int16Array, col: Uint8Array, joint: Uint8Array, weight: Uint8Array, mat: Uint8Array, idx: Uint32Array };
 const SZ = { pos: 3, uv: 2, nor: 3, col: 4, joint: 4, weight: 4, mat: 1 };
 export async function loadMesh(name) {
@@ -31,7 +33,7 @@ export async function loadTex(f, srgb, aniso = 8) {
 }
 /** 縦に n 枚並んだ色と高さの画像を、1 枚の配列テクスチャにまとめる */
 export async function loadMats(d, h, aniso = 4) {
-  const [a, b] = await Promise.all([d, h].map(async f => { const im = await createImageBitmap(await (await fetch(url(f))).blob()), c = new OffscreenCanvas(im.width, im.height).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); const r = c.getImageData(0, 0, im.width, im.height); im.close(); return r; }));
+  const [a, b] = await Promise.all([d, h].map(pix));
   const w = a.width, o = new Uint8Array(a.data.buffer); for (let i = 3; i < o.length; i += 4) o[i] = b.data[i - 1]; const t = new THREE.DataArrayTexture(o, w, w, a.height / w);
   t.format = THREE.RGBAFormat; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
 }
@@ -41,7 +43,7 @@ const btex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAF
 export const W = {};
 export async function loadWorld(tick) {
   const m = W.m = await json('world.json');
-  const jobs = [gz('local.bin'), gz('far.bin'), gz('localaux.bin'), gz('faraux.bin'), gz('props.bin')].map(p => p.then(r => (tick(), r)));
+  const jobs = [gz('local.bin'), gz('far.bin'), pix('localaux.webp'), pix('faraux.webp'), gz('props.bin')].map(p => p.then(r => (tick(), r)));
   const [a, b, c, d, p] = await Promise.all(jobs);
   W.loc = un16(a, m.nx, m.nd, m.lo, m.hi); W.far = un16(b, m.fn, m.fn, m.flo, m.fhi);
   W.tLoc = ftex(W.loc, m.nx, m.nd); W.tFar = ftex(W.far, m.fn, m.fn);

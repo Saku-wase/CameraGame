@@ -256,7 +256,7 @@ lo,hi=float(loc.min())-1,float(loc.max())+1;flo,fhi=float(far.min())-1,float(far
 w16(loc,'local.bin',lo,hi);w16(far,'far.bin',flo,fhi)
 hz=lambda a:np.clip((a+.1)/.9,0,1)     # tan 0.. を 0..1 へ
 corridor=1-ss(.55,1.15,ua/wm)
-w8([hz(hzL),aoL,corridor],'localaux.bin');w8([hz(hzF),aoF],'faraux.bin')
+w8([hz(hzL),aoL,corridor],'localaux.bin');w8([hz(hzF),aoF],'faraux.bin')  # このあと pack_aux.py で webp にする
 P=np.array(trees+rocks,np.float32);open(f'{OUT}/props.bin','wb').write(gzip.compress(P.tobytes(),9))
 ds=np.arange(0,3700,10.)
 meta=dict(nx=NX,nd=ND,cell=CELL,x0=X0,d0=D0,lo=lo,hi=hi,fn=FN,fc=FC,fx0=FX0,fd0=FD0,flo=flo,fhi=fhi,az=float(AZ),waterY=WATER_Y,
