@@ -6,7 +6,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "kv_namespaces": [{ "binding": "FILES", "id": "820792bfd2054029b37642347bdaa3e2" }],
-  "durable_objects": { "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }, { "name": "ROOM", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby", "Room"] }],
-  "ratelimits": [{ "name": "RL", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } }]
+  "durable_objects": { "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }, { "name": "ROOM", "class_name": "Room" }, { "name": "BOOK", "class_name": "Book" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby", "Room"] }, { "tag": "v2", "new_sqlite_classes": ["Book"] }],
+  "ratelimits": [{ "name": "RL", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } }, { "name": "RH", "namespace_id": "7302", "simple": { "limit": 8, "period": 60 } }]
 }

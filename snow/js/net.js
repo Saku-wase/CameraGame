@@ -19,7 +19,7 @@ export class Net {
   open(where, n, k) { this.close(); this.tok = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); this.me_ = { n, k }; this.where = where; this.tries = 0; this.room = null; this.dead = this.over = false; this.dial(where); }
   dial(where) {
     const ws = this.ws = new WebSocket(`${this.url}${where}?t=${this.tok}&n=${this.me_.n}&k=${this.me_.k}`); let up = 0; const to = setTimeout(() => ws.close(), 6000);
-    ws.onopen = () => { up = 1; clearTimeout(to); this.rtt = 1e9; for (let i = 0; i < 4; i++) setTimeout(() => this.ping(), i * 350); };
+    ws.onopen = () => { up = 1; clearTimeout(to); this.rtt = 1e9; if (this.key) this.send({ t: 'me', key: this.key }); for (let i = 0; i < 4; i++) setTimeout(() => this.ping(), i * 350); };
     ws.onmessage = e => { if (ws === this.ws) this.get(JSON.parse(e.data)); };
     ws.onclose = e => { clearTimeout(to); if (ws !== this.ws) return; this.ws = null; if (this.over) return; if (this.on) return this.again(); if (e.code === 4000) { if (this.why === 'late' && this.where === 'q' && this.tries++ < 4) return this.dial('q'); return this.cb.fail(this.why); } this.cb.fail(up ? 'cut' : 'down'); };
   }
@@ -35,6 +35,7 @@ export class Net {
     if (m.t === 'no') { this.why = m.why; return; } if (m.t === 'room') { this.room = m; if (!this.on || this.over) this.cb.room(m); return; }
     if (m.t === 'go') { this.room = m; if (this.rtt > 1e8) this.off = m.now - performance.now(); this.T0 = m.T0; if (this.on && !this.over) { this.cutAt = 0; this.host = m.host; this.roles(); m.P.forEach((p, s) => p.out && this.gone(this.slot[s])); return this.cb.back?.(); } this.over = false; this.cutAt = 0; this.host = m.host; return this.cb.go(m); }
     if (!this.on) return; if (m.t === 's') { this.take(this.slot[m.s], m.a); for (const a of m.A || []) this.take(this.slot[a[0]], a.slice(1)); } else if (m.t === 'host') { this.host = m.s; this.roles(); } else if (m.t === 'gone') this.gone(this.slot[m.s], 1); else if (m.t === 'tab') { this.tab = m.T; for (const q of m.T) { const S = q.s === this.room.me ? R.me : this.slot[q.s]?.S; if (S && q.fin && !S.own) { S.time = q.fin; S.fin = true; } } if (m.end) this.over = true; this.cb.tab(m); }
+    else if (m.t === 'rate') this.cb.rate(m); else if (m.t === 'who') { if (this.room.P[m.s]) Object.assign(this.room.P[m.s], { n: m.n, r: m.r }); const r = this.slot[m.s]; if (r && r.S.hum) { r.d.n = m.n; this.cb.who(r); } }
     else if (m.t === 'blast') { const r = this.slot[m.s]; if (r) this.cb.blast(r, R.blast(r.S)); } else if (m.t === 'hit') { const r = this.slot[m.s], b = this.slot[m.by]; if (r && b && r.S.own) R.shove(b.S, r.S, m.x, m.k * 4, m.b); }
   }
   /** レースの 6 人を、部屋の枠に割り当てる */
