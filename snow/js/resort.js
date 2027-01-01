@@ -28,6 +28,10 @@ const MAT = /* glsl */`int m=int(vM+.5);vec4 nn=texture2D(tNoise,vec2(vUv.x*.9,v
  else if(m==6){vec4 t=tx(vec2(vP.x+vP.z,vP.y)*.4,4.);s.alb=mix(vec3(dot(t.rgb,vec3(.33))),t.rgb,.45);N=bumpN(N,vP,t.a*.05);s.alb=mix(s.alb,vec3(.88,.91,.95),up*.85);s.rough=.9;}
  else if(m==7){s.alb=vec3(.72,.035,.02);s.rough=.5;}else if(m==8){s.alb=vec3(.82);s.rough=.5;}else if(m==9){s.alb=vec3(.022);s.rough=.5;s.coat=.3;}
  else if(m==10){s.alb=texture2D(tSign,vUv).rgb;s.rough=.5;}else if(m==11){s.alb=vec3(.93,.28,.02);s.rough=.45;s.coat=.4;}else if(m==12){s.alb=vec3(.02,.09,.50);s.rough=.5;}
+ else if(m==15){vec2 q=vUv*vec2(.16,.34);float t=uTime;vec4 a=texture2D(tNoise,q-vec2(t*.085,0.)),b=texture2D(tNoise,q*2.7-vec2(t*.21,t*.01));float e=abs(vUv.y)+(texture2D(tNoise,vUv*vec2(.23,.1)).g-.5)*1.1,ice=smoothstep(.98,1.16,e);
+  if(ice<.99){vec3 W=normalize(vec3((a.r-.5)*.30+(b.r-.5)*.22,1.,(a.g-.5)*.30+(b.g-.5)*.22)),R=reflect(-V,W);R.y=abs(R.y);float nv=sat(dot(W,V)),F=.03+.97*pow(1.-nv,5.),sh=sunVis(vP,N,aux,gl_FragCoord.xy);float fo=smoothstep(.60,.80,b.g*.55+a.g*.5+.10*smoothstep(.5,1.,e));
+   vec3 w=vec3(.012,.050,.058)*(uSunCol*sh*.5+skyAmb(W)*2.2)+skyFull(normalize(R))*F*mix(.45,1.,sh);w+=uSunCol*sh*pow(sat(dot(normalize(V+uSunDir),W)),420.)*5.;w=mix(w,vec3(.75,.82,.86)*(uSunCol*sh*.35+skyAmb(vec3(0.,1.,0.))),fo*.75);w=mix(w,vec3(.35,.60,.70)*(uSunCol*sh*.3+skyAmb(vec3(0.,1.,0.))),ice);gl_FragColor=vec4(finish(w,vP),1.);return;}
+  s.alb=mix(vec3(.50,.74,.84),vec3(.88,.92,.96),smoothstep(1.1,1.45,e));s.rough=.25;s.coat=.5;s.sss=.5;s.sssCol=vec3(.2,.55,.8);}
  else {s.alb=vec3(7.,4.6,2.2);}`;
 // 看板の絵: 固定の 8 行と、分かれ道の名前
 const ROWS = 8 + LANE.length;
@@ -66,7 +70,7 @@ export class Resort {
       for (const k of [-1, 1]) { const p = at(bridge ? -1 : 0, k * (w + .5), 0); p[1] = height(p[0], p[2]); L.push([cyl(v3(p), V(p[0], p[1] + 1.5, p[2]), .035, .035, 6), 11]); }
       this.mesh(L, 0, 0, 0, [D.d, D.d + D.L]); }
     // 沢: 底の暗い水と、ふちの氷
-    for (const c of CREEKS) { const L = [], X = cx(c[0]), w = width(c[0]) * .74, f = (x, l) => { const d = creekD(c, x) + l; return [x, height(x, -creekD(c, x)) + .28, -d]; }; L.push([sheet(f, range(X - w, X + w, 40), [-1.5, 0, 1.5]), 9]); this.mesh(L, 0, 0, 0, [c[0], c[0]]); }
+    for (const c of CREEKS) { const L = [], X = cx(c[0]), w = width(c[0]) * .74, f = (x, l) => { const d = creekD(c, x) + l; return [x, height(x, -creekD(c, x)) + .28, -d]; }; L.push([sheet(f, range(X - w, X + w, 48), [-1.9, -1.1, 0, 1.1, 1.9]), 15]); this.mesh(L, 0, 0, 0, [c[0], c[0]]); }
   }
   // ---------- 頭上の歩道橋 ----------
   bridges() {

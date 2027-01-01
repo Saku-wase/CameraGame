@@ -20,7 +20,11 @@ void main(){
  vec3 Ng=normalize(vec3(-g.y,1.,g.z));float far=sat((dist-500.)/2500.);
  // ---- 手続きノイズで起伏を足す
  vec4 n0=texture2D(tNoise,P.xz*.0021),n1=texture2D(tNoise,P.xz*.017),n2=texture2D(tNoise,P.xz*.11);
- vec2 bump=vec2(0.);float steep=1.-Ng.y;
+ vec2 bump=vec2(0.);float steep=1.-Ng.y;float wl=smoothstep(.20,.42,steep)*smoothstep(260.,140.,dist),bed=0.;
+ // 急な壁では、模様が縦に伸びないように高さ方向から貼る
+ if(wl>0.){vec2 sd=vec2(abs(Ng.x)>abs(Ng.z)?P.z:P.x,P.y);n1=mix(n1,texture2D(tNoise,sd*vec2(.017,.030)),wl);n2=mix(n2,texture2D(tNoise,sd*.13),wl);
+  // 地層: 少し傾いた水平の段
+  bed=(texture2D(tNoise,vec2(sd.x*.012,(sd.y+sd.x*.10+n1.r*2.4)*.085)).g-.5)*wl;}
  if(dist>120.){float e=clamp(dist*.004,1.,24.);float sc=.0032;float a=texture2D(tNoise,P.xz*sc).g,b=texture2D(tNoise,(P.xz+vec2(e,0.))*sc).g,c=texture2D(tNoise,(P.xz+vec2(0.,e))*sc).g;
   float k=sat((dist-120.)/500.)*(10.+steep*26.);bump+=vec2(a-b,a-c)/e*k*(1.-aux.b);}
  vec3 N=normalize(Ng+vec3(bump.x,0.,bump.y));
@@ -28,7 +32,7 @@ void main(){
  float slope=1.-N.y;float nr=1.-smoothstep(250.,1400.,dist);float gul=0.;
  if(dist>160.&&steep>.10){vec2 ds=normalize(vec2(g.y,-g.z)+1e-5);for(int i=0;i<6;i++){vec2 q=P.xz+ds*(float(i)-2.5)*mix(16.,46.,far);gul+=texture2D(tNoise,q*mix(.0085,.0032,far)).g;}gul=(gul/6.-.5)*2.4*sat((dist-160.)/300.);}
  float strat=(texture2D(tNoise,vec2(P.y*.011+n0.r*.25,.3)).g-.5)*.10*(1.-nr);
- float rk=smoothstep(.30,.42,slope+(n1.g-.5)*.30*nr+(n0.g-.5)*.16+(n2.g-.5)*.10*nr-gul*.42+strat);rk*=1.-aux.b;
+ float rk=smoothstep(.30,.42,slope+(n1.g-.5)*.30*nr+(n0.g-.5)*.16+(n2.g-.5)*.10*nr-gul*.42+strat+bed*.5);{float cm=1.-aux.b;rk*=mix(cm,smoothstep(.34,.52,cm+(n1.g-.5)*1.1+(n2.g-.5)*.7+bed*.8),wl);}
  vec2 dx=dFdx(P.xz),dy=dFdy(P.xz);float px=max(length(dx),length(dy)),pg=sqrt(length(dx)*length(dy));
  // ---- 滑り跡
  float tr=0.,berm=0.;vec2 tg=vec2(0.);float tw=smoothstep(23.,18.,max(abs(P.x-uTrailC.x),abs(P.z-uTrailC.y)));
@@ -45,7 +49,7 @@ void main(){
   vec2 dq=vec2(P.x*.030+P.z*.012,P.z*.017-P.x*.006);float d0=texture2D(tNoise,dq).g;lump+=vec2(texture2D(tNoise,dq+vec2(.006,0.)).g-d0,texture2D(tNoise,dq+vec2(0.,.006)).g-d0)*3.2*(1.-gz);
   // 先に滑った人たちの跡
   float rl=mix(1.,2.3,smoothstep(.06,.24,uSunTan));rp*=rl;lump*=rl;float D=-P.z;if(aux.b>.05&&dist<130.&&(D<1090.||D>1700.&&D<2860.)){float ci=clamp(D*.1,0.,341.);int c0=int(ci);float cu=P.x-mix(texelFetch(tCx,ivec2(c0,0),0).r,texelFetch(tCx,ivec2(c0+1,0),0).r,fract(ci));for(int k=0;k<6;k++){float fk=float(k);float am=1.6+fk*.55,w0=.055+.013*fk;float xo=(fk-2.5)*5.2+am*sin(D*w0+fk*2.1)+3.*sin(D*.011+fk);float sl=am*w0*cos(D*w0+fk*2.1);float q=(cu-xo)/sqrt(1.+sl*sl);float tq=abs(q)-.15;float s=mod(fk,3.)<.5?q/.19:tq/.075;float fd=smoothstep(.09,.02,px)*(1.-tr);float on=exp(-s*s);groom+=s*on*.42*fd*(mod(fk,3.)<.5?1.:sign(q));old+=on*fd+exp(-s*s*.3)*(1.-fd)*.9*smoothstep(130.,60.,dist);}}
-  Ns=normalize(N+vec3(a.x*.14+b.x*.20,0.,-a.y*.14-b.y*.20)*nf*(1.-tr*.7)+vec3(groom,0.,0.)+vec3(rp.x+lump.x,0.,rp.y+lump.y)*nf-vec3(tg.x,0.,tg.y)*1.15);}
+  Ns=normalize(N+vec3(a.x*.14+b.x*.20,0.,-a.y*.14-b.y*.20)*nf*(1.-tr*.7)*(1.-.7*wl)+vec3(groom,0.,0.)+vec3(rp.x+lump.x,0.,rp.y+lump.y)*nf*(1.-.75*wl)-vec3(tg.x,0.,tg.y)*1.15);}
  float sun=sunVis(P,Ng,aux,gl_FragCoord.xy);float cave=caveIn(P);float open=mix(1.,.14,cave)*aux.g;
  float nl=dot(Ns,uSunDir),nv=sat(dot(Ns,V));vec3 H=normalize(V+uSunDir);float nh=sat(dot(Ns,H));
  // ---- 雪: 表面下散乱 + 前方散乱 + 粒のきらめき
@@ -60,12 +64,14 @@ void main(){
    float k=pow(sat(dot(mn,H)),1100.)*step(.55,r.z)*smoothstep(.30,.06,length(o));gl+=k*(i==0?1.-fr:fr);}
   c+=uSunCol*sun*gl*30.*smoothstep(70.,30.,dist)*sat(nl*4.+.2)*(1.+2.*pow(sat(dot(-V,uSunDir)),4.));}
  // ---- 岩 (トライプラナー)
- if(rk>.004){vec3 w=pow(abs(N),vec3(5.));w/=w.x+w.y+w.z;float rs1=mix(.13,.016,sat(dist/900.));
+ if(rk>.004){vec3 w=pow(abs(N),vec3(5.));w/=w.x+w.y+w.z;float rd=dist*(.8+.4*n1.g),rs1=rd<170.?.13:rd<430.?.06:.02; // 倍率は段階式。距離で連続に変えると模様がねじれて筋になる
+ 
   vec3 ra=texture2D(tRockD,P.zy*rs1).rgb*w.x+texture2D(tRockD,P.xz*rs1).rgb*w.y+texture2D(tRockD,P.xy*rs1).rgb*w.z;ra*=mix(vec3(1.),texture2D(tRockD,P.zy*rs1*.17).rgb*w.x*3.2+texture2D(tRockD,P.xy*rs1*.17).rgb*(1.-w.x)*3.2,.6);
+  if(dist<90.){float k=rs1*4.3;vec3 f=texture2D(tRockD,P.zy*k).rgb*w.x+texture2D(tRockD,P.xz*k).rgb*w.y+texture2D(tRockD,P.xy*k).rgb*w.z;ra*=mix(vec3(1.),f*3.4,.55*smoothstep(90.,30.,dist));}
   vec3 r1=texture2D(tRockN,P.zy*rs1).rgb,r2=texture2D(tRockN,P.xz*rs1).rgb,r3=texture2D(tRockN,P.xy*rs1).rgb;
   vec3 Nr=normalize(N+vec3(0.,r1.g*2.-1.,r1.r*2.-1.)*w.x*.9+vec3(r2.r*2.-1.,0.,r2.g*2.-1.)*w.y*.9+vec3(r3.r*2.-1.,r3.g*2.-1.,0.)*w.z*.9);float rr=dot(vec3(r1.b,r2.b,r3.b),w);
   // 岩棚に残る雪
-  float led=smoothstep(.50,.72,Nr.y+(n2.g-.5)*.35);
+  float led=smoothstep(.50,.72,Nr.y+(n2.g-.5)*.35+bed*1.5);ra*=1.-bed*1.3*wl;
   Surf s;s.P=P;s.N=Nr;s.V=V;s.alb=ra*vec3(.88,.92,1.);s.rough=mix(.62,.95,rr);s.metal=0.;s.ao=aux.g;s.sss=0.;s.coat=0.;s.sheen=0.;s.sssCol=vec3(0.);
   vec3 rc=shadeObj(s,sun,aux);c=mix(c,rc,rk*(1.-led*.92));}
  // 遠くの森
