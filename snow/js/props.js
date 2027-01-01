@@ -114,7 +114,10 @@ void main(){if(vP.y<uClipY)discard;float hk=holeK(vP);if(hk<(uIn>.5?1.:3.8))disc
  if(uIn>.5){c=ice*sky*eL*.35+inside;c+=uSunCol*sun*(sat(dot(N,uSunDir)+.35)/1.35)*vec3(.55,.80,.92)*.9;
   float hw=P.y-uWater;float wa=smoothstep(1594.,1626.,d);c+=caus(vec2(P.z,P.x+hw*.8)*1.25)*wa*exp(-hw*.38)*(uSunCol*.13+sky*.16)*vec3(.55,.95,1.)*step(-.2,hw);
   vec3 H=normalize(V+uSunDir);vec3 rf=mix(vec3(.02,.09,.14),sky*.9,smoothstep(.1,.9,eL*.55*(sat(R.z*-.8)+.35)));c+=rf*F*2.6+uSunCol*sun*ggx(sat(dot(N,H)),.05)*.12;}
- else{float sn=smoothstep(.30,.55,N0.y+(n.g-.5)*.4);Surf s;s.P=P;s.N=normalize(mix(N,N0,sn));s.V=V;s.alb=mix(mix(vec3(.30,.62,.76),vec3(.70,.84,.90),bub),vec3(.9,.925,.955),sn);s.rough=mix(.28,.6,sn);s.metal=0.;s.ao=.8;s.sss=.8;s.sssCol=vec3(.2,.55,.85);s.coat=(1.-sn)*.5;s.sheen=0.;c=shadeObj(s,sun,aux);c+=(1.-sn)*sky*vec3(.02,.16,.26)*th;}
+ else{// 外壁: 横の年層と縦の割れ目。割れ目の奥は深い青、棚には雪が残る
+  float cr=texture2D(tNoise,vec2(P.x*.011+n.r*.05,P.y*.0022+.2)).g,c2=texture2D(tNoise,vec2(P.x*.034+n.g*.06,P.y*.008+.6)).g,ly=texture2D(tNoise,vec2(P.x*.003+.4,P.y*.045+cr*.12)).g,fa=texture2D(tNoise,vec2(P.x*.035,P.y*.022)).b;
+  float gap=smoothstep(.07,.0,abs(cr-.5))+.5*smoothstep(.05,.0,abs(c2-.5)),st=1.-smoothstep(.35,.7,N0.y);float ht=(-gap*1.1+ly*1.4+fa*.9)*st;
+  N=bumpN(N0,P,ht);float ed=abs(vUv.x-1650.)<.1||abs(vUv.x-1806.)<.1?smoothstep(.05,.45,vUv.y):1.;float sn=smoothstep(.30,.55,N0.y+(n.g-.5)*.4)*ed;sn=max(sn,smoothstep(.55,.80,N.y+(fa-.5)*.3)*st);th=mix(th,1.,sat(gap)*.7);Surf s;s.P=P;s.N=normalize(mix(N,N0,sn));s.V=V;s.alb=mix(mix(mix(vec3(.34,.64,.76),vec3(.74,.86,.91),sat(bub*.6+ly*.9-.15)),vec3(.05,.24,.40),sat(gap)*.8*st),vec3(.9,.925,.955),sn);s.rough=mix(.28,.6,sn);s.metal=0.;s.ao=.8;s.sss=.8;s.sssCol=vec3(.2,.55,.85);s.coat=(1.-sn)*.5;s.sheen=0.;c=shadeObj(s,sun,aux);c+=(1.-sn)*sky*(vec3(.02,.16,.26)*th+vec3(.10,.34,.40)*(1.-.7*sat(gap))*exp(-max(length(vec2(P.x-uCaveCx[0],(P.y-uHoles[0].z+6.)*1.1))-11.,0.)*.11)*smoothstep(1500.,1484.,-P.z));}
  if(uIn>.5){float rm=smoothstep(1.35,1.,hk);c=mix(c,(vec3(.62,.86,.98)*(sky*1.1+uSunCol*.16)),rm*(.55+.35*n.r));}gl_FragColor=vec4(finish(c,P),1.);}`;
 const WATER_F = /* glsl */`uniform sampler2D tRefl,tTrail; uniform mat4 uRM; uniform vec4 uTrailC; uniform vec3 uWk; varying vec3 vP;
 void main(){vec3 P=vP,V=uCam-P;float L=length(V);V/=L;vec2 t=vec2(uTime*.02,uTime*.013);float e=.006;
@@ -130,6 +133,10 @@ void main(){vec3 P=vP,V=uCam-P;float L=length(V);V/=L;vec2 t=vec2(uTime*.02,uTim
 export function cave(scene, shadow, geo, meta) {
   U.uHoles.value = meta.holes.map(h => new THREE.Vector4(h[0], h[1], h[2], h[3])); for (let i = 0; i < 17; i++) U.uCaveCx.value[i] = cx(1480 + i * 10);
   const inn = mat(PLAIN_V, ICE_F, { uniforms: { uIn: { value: 1 } }, side: THREE.DoubleSide }), out = mat(PLAIN_V, ICE_F, { uniforms: { uIn: { value: 0 } }, side: THREE.DoubleSide }), dm = depthMat(`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, 'varying vec3 vP;' + HOLE + DEPTH_F.replace('{', '{if(holeK(vP)<1.05)discard;'), { side: THREE.DoubleSide });
+  // つらら(1 本 35 頂点)は、口の外へはみ出した分を縁まで戻す。宙に浮いて見えるため
+  { const P = geo.icicle.attributes.position, A = meta.d0 - 170, B = meta.d1 - 170; for (let i = 0; i < P.count; i += 35) { let z = 0; for (let j = 0; j < 7; j++) z += P.getZ(i + j) / 7; const d = -z, t = d < A + .4 ? A + .4 + (i * .37) % .9 : d > B - .4 ? B - .4 - (i * .37) % .9 : d; if (t === d) continue; const dx = cx(t) - cx(d); for (let j = 0; j < 35; j++) { P.setX(i + j, P.getX(i + j) + dx); P.setZ(i + j, P.getZ(i + j) + d - t); } } }
+  // 外壁の端面とトンネルの縁のすき間を閉じる(端面の頂点は 17 個ずつ、先頭が縁)
+  { const P = geo.outer.attributes.position, n0 = 57 * 45, A = meta.d0 - 170, B = meta.d1 - 170; for (let i = n0; i < P.count; i += 17) { const d = -P.getZ(i), t = i < n0 + 57 * 17 ? A + .7 : B - .7; P.setX(i, P.getX(i) + cx(t) - cx(d)); P.setZ(i, -t); } }
   const g = []; for (const k of ['inner', 'outer', 'icicle']) { geo[k].computeBoundingSphere(); const m = new THREE.Mesh(geo[k], k === 'outer' ? out : k === 'inner' ? inn : inn); scene.add(m); g.push(m); if (k !== 'icicle') shadow.add(new THREE.Mesh(geo[k], dm)); }
   return g;
 }
