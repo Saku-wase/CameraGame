@@ -8,7 +8,7 @@ const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 const rnd = q => () => (q = q * 16807 % 2147483647) / 2147483647;
 const kickWay = (d, u, m = 2, back = 48, len = 105) => W.m.kick.some(([kd, ku, , kw]) => d > kd - back && d < kd + len && Math.abs(u - ku) < kw + m);
 const LIFT = [[92, 806, 66, 51], [2246, 2706, 75, 63]], liftX = d => { for (const [a, b, u0, u1] of LIFT) if (d > a - 12 && d < b + 12) { const t = (d - a) / (b - a); return (cx(a) + u0) * (1 - t) + (cx(b) + u1) * t; } return 1e9; };
-const shut = (x, d) => kept(x, d) || (d > 2588 && d < 2640 || d > 795 && d < 830) && Math.abs(x - cx(d)) < 24 || ROADS.some(r => Math.abs(d - r.d) < 18 && Math.abs(d - roadD(r, x)) < 9.5 && Math.abs(x - r.x) < r.h + 12) || CREEKS.some(c => Math.abs(d - c[0]) < 12 && Math.abs(d - creekD(c, x)) < 5);
+const shut = (x, d) => kept(x, d) || d > 1560 && d < 1700 && Math.abs(x - cx(d)) < 9 || (d > 2588 && d < 2640 || d > 795 && d < 830) && Math.abs(x - cx(d)) < 24 || ROADS.some(r => Math.abs(d - r.d) < 18 && Math.abs(d - roadD(r, x)) < 9.5 && Math.abs(x - r.x) < r.h + 12) || CREEKS.some(c => Math.abs(d - c[0]) < 12 && Math.abs(d - creekD(c, x)) < 5);
 const nearRail = (x, z, m) => rails.some(r => { const [s, l] = local(r, { x, z }); return s > -34 && s < r.L + 22 && Math.abs(l) < m; });
 /** 木・岩・倒木・切り株を植える。旗の道、ジャンプ台、レール、リフトの下は空ける */
 export function plant(G) {
