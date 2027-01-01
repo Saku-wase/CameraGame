@@ -1,11 +1,11 @@
 {
-  // FIRST LIGHT のオンライン対戦サーバー。公開は ./deploy.sh
+  // FIRST LIGHT のオンライン対戦サーバー。公開は npm run deploy、手元での確認は npm run dev
   "name": "first-light",
   "main": "src/index.js",
   "compatibility_date": "2026-09-01",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": { "directory": "./public" },
+  "kv_namespaces": [{ "binding": "FILES", "id": "820792bfd2054029b37642347bdaa3e2" }],
   "durable_objects": { "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }, { "name": "ROOM", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby", "Room"] }],
   "ratelimits": [{ "name": "RL", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } }]

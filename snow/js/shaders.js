@@ -6,7 +6,7 @@ export const U = {
   tLoc: { value: null }, tFar: { value: null }, tAuxL: { value: null }, tAuxF: { value: null }, tNoise: { value: null }, tSnow: { value: null }, tRockD: { value: null }, tRockN: { value: null }, tTrail: { value: null }, tBranch: { value: null }, tMat: { value: null },
   uL: { value: new THREE.Vector4() }, uF: { value: new THREE.Vector4() }, uWater: { value: 0 },
   tSh0: { value: null }, tSh1: { value: null }, tShR0: { value: null }, uSM0: { value: new THREE.Matrix4() }, uSM1: { value: new THREE.Matrix4() }, uShSize: { value: new THREE.Vector4(1, 1, 1, 1) },
-  uCaveCx: { value: new Float32Array(17) }, uHoles: { value: [] }, uFogIn: { value: 0 }, uRider: { value: new THREE.Vector3() }, uClipY: { value: -1e5 }, uTrailC: { value: new THREE.Vector4(0, 0, 48, 0) }, tCx: { value: null }, uRut: { value: 0 }, uWk: { value: new THREE.Vector3(0, -1, 0) },
+  uCaveCx: { value: new Float32Array(17) }, uHoles: { value: [] }, uFogIn: { value: 0 }, uRider: { value: new THREE.Vector3() }, uClipY: { value: -1e5 }, uTrailC: { value: new THREE.Vector4(0, 0, 48, 0) }, tCx: { value: null }, tGr: { value: null }, uRut: { value: 0 }, uWk: { value: new THREE.Vector3(0, -1, 0) },
 };
 export const COMMON = /* glsl */`
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray;

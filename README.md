@@ -111,3 +111,11 @@
 - 岩・雪・枝・樹皮・板・地面・舗装の素材: [Poly Haven](https://polyhaven.com/)（CC0）を加工
 - [three.js](https://threejs.org/)（MIT）、[Jolt Physics / JoltPhysics.js](https://github.com/jrouwe/JoltPhysics.js)（MIT）
 - 地形、木、洞窟、山小屋、板、音は `snow/tools/` のスクリプトとプログラムで生成しています
+
+### オンライン対戦（`server/`）
+
+- 公開先は Cloudflare Workers。`cd server && npm i && npm run deploy` で公開、`npm run dev` で手元の確認ができる。
+- 最大 10 秒待って 6 人でレースを始め、足りない分は AI が入る。「友達と部屋を作る」で招待リンクを出せる。
+- 各自の端末が自分を計算し、AI は代表の 1 人の端末が計算する。サーバーは部屋分け、中継、順位の確定を受け持つ。
+- 人間どうしは軽い押し合いだけで、転ばせることはできない。
+- `index.html` を直接開いたときは、オンライン対戦のボタンは出ない。

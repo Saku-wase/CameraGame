@@ -1,13 +1,22 @@
 // FIRST LIGHT 対戦サーバー。滑りの計算は各自の端末で行い、ここは部屋分け・合図・中継・順位の確定だけを受け持つ
 import { DurableObject } from 'cloudflare:workers';
 import { guest } from '../../snow/js/names.js';
+import { HTML, FILES } from '../dist/site.js';
 const MAX = 6, WAIT = 10e3, BACK = 10e3, IDLE = 10 * 60e3, COUNT = 4200, FINISH = 2850, MINT = 95, AFTER = 60e3, LIMIT = 8 * 60e3;
 const fail = (s, m) => new Response(m, { status: s }), CODE = /^[A-HJ-NP-Z2-9]{6}$/, num = x => typeof x === 'number' && Number.isFinite(x);
 const code = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(6))].map(b => L[b & 31]).join(''); };
 
+const HEAD = { 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' }; // 宣伝を始めるときに X-Robots-Tag を外す
+async function site(u, req, env) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'method'); if (u.pathname === '/') return new Response(HTML, { headers: { ...HEAD, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
+  if (u.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: HEAD }); const f = Object.hasOwn(FILES, u.pathname) && FILES[u.pathname]; if (!f) return fail(404, 'not found');
+  const b = await env.FILES.get(f.key, { type: 'stream', cacheTtl: 86400 }); if (!b) return fail(503, 'missing'); const h = { ...HEAD, 'Content-Type': f.type, 'Cache-Control': u.pathname.startsWith('/a/') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
+  return new Response(b, f.gz ? { headers: { ...h, 'Content-Encoding': 'gzip' }, encodeBody: 'manual' } : { headers: h });
+}
+
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url), m = u.pathname.match(/^\/ws\/(q|new|[A-Z0-9]{6})$/); if (!m) return fail(404, 'not found');
+    const u = new URL(req.url), m = u.pathname.match(/^\/ws\/(q|new|[A-Z0-9]{6})$/); if (!m) return site(u, req, env);
     if (req.headers.get('Upgrade') !== 'websocket') return fail(426, 'websocket only');
     const o = req.headers.get('Origin'); if (o && new URL(o).host !== u.host) return fail(403, 'origin');
     if (env.RL && !(await env.RL.limit({ key: req.headers.get('CF-Connecting-IP') || 'x' })).success) return fail(429, 'slow down');
