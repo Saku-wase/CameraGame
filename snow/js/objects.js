@@ -8,8 +8,8 @@ const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 const rnd = q => () => (q = q * 16807 % 2147483647) / 2147483647;
 const kickWay = (d, u, m = 2, back = 48, len = 105) => W.m.kick.some(([kd, ku, , kw]) => d > kd - back && d < kd + len && Math.abs(u - ku) < kw + m);
 const LIFT = [[92, 806, 66, 51], [2246, 2706, 75, 63]], liftX = d => { for (const [a, b, u0, u1] of LIFT) if (d > a - 12 && d < b + 12) { const t = (d - a) / (b - a); return (cx(a) + u0) * (1 - t) + (cx(b) + u1) * t; } return 1e9; };
-const shut = (x, d) => kept(x, d) || d > 1560 && d < 1700 && Math.abs(x - cx(d)) < 19 || (d > 2588 && d < 2640 || d > 795 && d < 830) && Math.abs(x - cx(d)) < 24 || ROADS.some(r => Math.abs(d - r.d) < 18 && Math.abs(d - roadD(r, x)) < 9.5 && Math.abs(x - r.x) < r.h + 12) || CREEKS.some(c => Math.abs(d - c[0]) < 12 && Math.abs(d - creekD(c, x)) < 5);
-const nearRail = (x, z, m) => rails.some(r => { const [s, l] = local(r, { x, z }); return s > -34 && s < r.L + 22 && Math.abs(l) < m; });
+const shut = (x, d) => kept(x, d) || d > 1560 && d < 1700 && Math.abs(x - cx(d)) < 19 || d > 2110 && d < 2215 && Math.abs(x - cx(d)) < 32 || (d > 2588 && d < 2640 || d > 795 && d < 830) && Math.abs(x - cx(d)) < 24 || ROADS.some(r => Math.abs(d - r.d) < 18 && Math.abs(d - roadD(r, x)) < 9.5 && Math.abs(x - r.x) < r.h + 12) || CREEKS.some(c => Math.abs(d - c[0]) < 12 && Math.abs(d - creekD(c, x)) < 5);
+const nearRail = (x, z, m) => rails.some(r => { const [s, l] = local(r, { x, z }); return s > -34 && s < r.L + 40 && Math.abs(l) < m; });
 /** 木・岩・倒木・切り株を植える。旗の道、ジャンプ台、レール、リフトの下は空ける */
 export function plant(G) {
   // 元からある木と岩は、木立の道の上だけ空ける
@@ -18,7 +18,7 @@ export function plant(G) {
   // 地形の区間では、滑る面に木や岩を置かない
   const BARE = { ridge: 11, pipe: 15, step: 21, gorge: 17, ice: 24, rock: 58, bank: 15 }, bare = (x, d) => SEC.some(([t, a, b]) => BARE[t] && d > a - 30 && d < b + (t === 'step' ? 8 : 30) && Math.abs(x - cx(d) - way(d)) < BARE[t]);
   const hopWay = (x, d) => hop.some(([h, hx, k]) => d > h - 3 && d < h + 30 && Math.abs(x - hx - k * (d - h)) < 3.2);
-  const TR = 4.6, fix = a => { const o = []; for (let i = 0; i < a.length; i += 4) { const d = -a[i + 2]; if (bare(a[i], d) || shut(a[i], d) || d > 2250 && d < 2380 && Math.abs(a[i] - cx(d)) < 60 || inForest(d, 30) && (route(a[i], d).a < TR + a[i + 3] * .7 || Math.abs(a[i] - cx(d)) < width(d) && (i >> 2) % 3 || hopWay(a[i], d))) continue; o.push(a[i], a[i + 1], a[i + 2], a[i + 3]); } return new Float32Array(o); }; W.trees = fix(W.trees); W.rocks = fix(W.rocks);
+  const TR = 4.6, fix = a => { const o = []; for (let i = 0; i < a.length; i += 4) { const d = -a[i + 2]; if (bare(a[i], d) || shut(a[i], d) || rails.some(q => { const [s, l] = local(q, { x: a[i], z: -d }); return s > -24 && s < q.L + 42 && Math.abs(l) < 6; }) || d > 2250 && d < 2380 && Math.abs(a[i] - cx(d)) < 60 || inForest(d, 30) && (route(a[i], d).a < TR + a[i + 3] * .7 || Math.abs(a[i] - cx(d)) < width(d) && (i >> 2) % 3 || hopWay(a[i], d))) continue; o.push(a[i], a[i + 1], a[i + 2], a[i + 3]); } return new Float32Array(o); }; W.trees = fix(W.trees); W.rocks = fix(W.rocks);
   const r = rnd(20261), T = [], cells = new Map(), key = (x, z) => (x >> 1) + ',' + (z >> 1), put = (x, z) => { cells.set(key(x, z), 1); }, busy = (x, z) => { if (shut(x, -z)) return true; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (cells.has(((x >> 1) + a) + ',' + ((z >> 1) + b))) return true; return false; };
   for (let i = 0; i < W.trees.length; i += 4) if (W.trees[i + 3] > .55) put(W.trees[i], W.trees[i + 2]); for (let i = 0; i < W.rocks.length; i += 4) put(W.rocks[i], W.rocks[i + 2]);
   // 旗から旗へまっすぐ滑る線

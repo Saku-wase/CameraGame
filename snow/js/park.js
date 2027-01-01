@@ -4,13 +4,15 @@ const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 export const PARK = { d0: 2725, d1: 3228, medal: [5000, 12000, 22000] }, RAMP = 4;
 // d=始まり u=中心線からの横位置 L=長さ w=半幅 c=色
 export const LAY = [
-  { d: 266, u: 9, L: 20, t: 'log', w: .22 }, { d: 126, u: 24, L: 34, t: 'pipe', w: .2 }, { d: 1098, u: 9, L: 20, t: 'pipe', w: .2 }, { d: 2076, u: -11, L: 36, t: 'pipe', w: .2 },
+  { d: 266, u: 9, L: 20, t: 'log', w: .22 }, { d: 126, u: 21, L: 32, t: 'pipe', w: .2 }, { d: 1098, u: 9, L: 20, t: 'pipe', w: .2 }, { d: 2076, u: -11, L: 36, t: 'pipe', w: .2 },
+  // 続けて乗れる列(レールギャップ)、沢に渡した丸太、木の柵
+  { d: 168, u: 21, L: 20, t: 'pipe', w: .2 }, { d: 244, u: -20, L: 30, t: 'fence', w: .13 }, { d: 504, u: -18, L: 30, t: 'fence', w: .13 }, { d: 720, u: -20, L: 32, t: 'fence', w: .13 }, { d: 1389, u: 2, L: 20, t: 'log', w: .24, n: '一本橋' }, { d: 2072, u: 14, L: 26, t: 'fence', w: .13 }, { d: 2106, u: 14, L: 22, t: 'fence', w: .13 }, { d: 3240, u: -7, L: 30, t: 'fence', w: .13 },
   { d: 1362, u: 5, L: 18, t: 'log', w: .22 },
   { d: 2748, u: -8, L: 26, t: 'box', w: .42, c: 0 }, { d: 2748, u: 8, L: 30, t: 'rail', w: .14, c: 1 },
   { d: 2888, u: 14, L: 38, t: 'kink', w: .14, c: 0 }, { d: 2992, u: -9, L: 34, t: 'wave', w: .42, c: 1 },
   { d: 2998, u: 9.5, L: 28, t: 'rainbow', w: .42, c: 0 }, { d: 3070, u: -12, L: 34, t: 'log', w: .24 }, { d: 3190, u: 4, L: 30, t: 'rail', w: .14, c: 1 },
 ];
-export const NAME = { log: '丸太', pipe: 'パイプライン', box: 'ボックス', rail: 'レール', kink: 'キンクレール', wave: 'ウェーブボックス', rainbow: 'レインボーボックス' };
+export const NAME = { log: '丸太', pipe: 'パイプライン', fence: '木の柵', box: 'ボックス', rail: 'レール', kink: 'キンクレール', wave: 'ウェーブボックス', rainbow: 'レインボーボックス' };
 const KICK = [[2836, -11, 2.1, 8], [2836, 10, 3.0, 9]], ROLL = { d: 3050, u: 5, n: 3, p: 16, h: 1.0, w: 7 };
 /** 高さデータにキッカーとウェーブを足す(地形を読み込んだ直後に一度だけ) */
 export function shapePark() {
