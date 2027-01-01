@@ -101,7 +101,7 @@ export class Room extends DurableObject {
     if (m.t === 'blast') return this.all({ t: 'blast', s: i }, p);
     if (m.t === 'hit' && num(m.s) && num(m.x) && num(m.k)) { const h = this.P[this.host]; if (h && h !== p) this.send(h, { t: 'hit', by: i, s: m.s, x: m.x, k: Math.min(1.5, m.k), b: m.b ? 1 : 0 }); }
   }
-  table() { const T = this.P.map((p, i) => ({ s: i, fin: p.fin || 0, out: p.out, d: Math.round(p.d) })); for (let i = this.P.length; i < MAX; i++) { const a = this.ai[i] || {}; T.push({ s: i, ai: 1, fin: a.fin || 0, out: 0, d: Math.round(a.d || 0) }); } T.sort((a, b) => a.out - b.out || (a.fin && b.fin ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.d - a.d)); return { t: 'tab', T, end: this.st === 'done' ? 1 : 0 }; }
+  table() { const T = this.P.map((p, i) => ({ s: i, fin: p.fin || 0, out: p.out, bad: p.fin && !p.ok ? 1 : 0, d: Math.round(p.d) })); for (let i = this.P.length; i < MAX; i++) { const a = this.ai[i] || {}; T.push({ s: i, ai: 1, fin: a.fin || 0, out: 0, d: Math.round(a.d || 0) }); } /* ありえない速さの記録は、ゴールした人たちより後ろに置く */ T.sort((a, b) => a.out - b.out || (a.bad || 0) - (b.bad || 0) || (a.fin && b.fin ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.d - a.d)); return { t: 'tab', T, end: this.st === 'done' ? 1 : 0 }; }
   check() { if (this.st === 'race' && this.P.every(p => p.fin || p.out)) this.end(); }
   end() { if (this.st !== 'race') return; this.timer('end'); this.st = 'done'; this.all(this.table()); this.rate(); this.P = this.P.filter(p => p.ws); this.P.forEach(p => clearTimeout(p.tm)); if (!this.priv) return this.timer('shut', 3000, () => this.shut('done')); this.st = 'wait'; this.idle(); if (this.P.length) this.roster(); else this.shut('empty'); }
   drop(p) {
