@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { W, cx, height, way, LANE, laneU, WOODS } from './world.js';
 import { mat } from './shaders.js';
-import { CULL } from './props.js';
+import { CULL, bound } from './props.js';
 import { rails } from './park.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
 const rng = q => () => (q = q * 16807 % 2147483647) / 2147483647, [D0, D1] = WOODS, TR = LANE.findIndex(l => l.t === 'trunk'), BR = LANE.findIndex(l => l.t === 'brook');
@@ -44,7 +44,7 @@ export function woods(scene, shadow, inst, merge) {
   // ---- 巨木の幹: 枝は頭のずっと上から。根もとが広がり、道から森の奥まで見通せる
   { const g = grid(9, 12, (h, t) => { const a = t * TAU, y = -.6 + h * 11, f = Math.exp(-Math.max(0, y) * 1.3), R = .235 + .17 * (1 - h) + f * (.20 + .26 * Math.pow(Math.abs(Math.cos(a * 2.5 + .6)), 3)) + .025 * n3(a, y); return [[Math.cos(a) * R, y, Math.sin(a) * R], [t * 4, y * .5]]; }), K = [[g, 0]];
     for (let k = 0; k < 8; k++) { const y = 2.6 + k * .85, a = k * 2.4, l = .5 + r() * .9; K.push([cone(V(Math.cos(a) * .3, y, Math.sin(a) * .3), V(Math.cos(a) * l, y - .1 + r() * .3, Math.sin(a) * l), .05, .015, 5), 0]); }
-    const A = new Float32Array(W.giants.flatMap(([x, d, s, up]) => [x, height(x, -d), -d, s])), U = new Float32Array(W.giants.map(g => g[3])); inst(scene, shadow, merge(K), { iPos: A, iUp: U }, U.length, 'float a0=iPos.x*3.7;p.xz=rot(a0)*p.xz;n.xz=rot(a0)*n.xz;p.y*=p.y>0.?(iUp+.8)/10.4:1.;p.xz*=iPos.w*.5;vC=p;', BARK); }
+    const kg = merge(K), gr = new Map(); for (const g of W.giants) { const k = Math.floor(g[1] / 40) * 2 + (g[0] > cx(g[1]) ? 1 : 0); (gr.get(k) || gr.set(k, []).get(k)).push(g); } for (const L of gr.values()) bound(inst(scene, shadow, kg, { iPos: new Float32Array(L.flatMap(([x, d, s]) => [x, height(x, -d), -d, s])), iUp: new Float32Array(L.map(g => g[3])) }, L.length, 'float a0=iPos.x*3.7;p.xz=rot(a0)*p.xz;n.xz=rot(a0)*n.xz;p.y*=p.y>0.?(iUp+.8)/10.4:1.;p.xz*=iPos.w*.5;vC=p;', BARK), 14); }
   inst(scene, shadow, merge(L), { iPos: new Float32Array(4) }, 1, 'vC=p;', BARK);
   // ---- 木もれ日: 太陽の方を向いた光の帯
   { const A = []; for (let i = 0; i < 46; i++) { const d = D0 + 6 + r() * (D1 - D0), x = cx(d) + (r() * 2 - 1) * 38; A.push(x, height(x, -d), -d, .5 + r()); }

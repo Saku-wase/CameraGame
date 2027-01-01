@@ -21,7 +21,7 @@ export class Post {
       float th=terrainLo(p.xz);float h=max(p.y-th,0.);float drift=exp(-h*.55)*smoothstep(.55,.85,texture2D(tNoise,p.xz*vec2(.045,.018)-uTime*vec2(.10,.02)).g)*.012;float cv=cvH(p);
       return ((.0008+.0024*hz)*exp(-h*.035)*uMist+drift*min(uMist,1.))*(1.-cv)+cv*(.007+.010*hz);}
      void main(){float z=texture2D(tD,vUv).r;vec3 P=wp(vUv,z);vec3 v=P-uCam;float L=length(v);v/=L;float M=min(L,320.);float j=ign(gl_FragCoord.xy);vec3 S=vec3(0.);float T=1.;float mu=dot(v,uSunDir);float ph=hg(mu,.72)*.52+hg(mu,.25)*.35+.02;vec3 am=(uZen+uHor)*.27+uGlow*.10;float pt=0.;
-      for(int i=0;i<VOL_N;i++){float f=(float(i)+j)/float(VOL_N);float t=M*f*f*.92+M*f*.08;float dt=t-pt;pt=t;vec3 p=uCam+v*t;float s=dens(p);vec3 a=auxAt(p.xz);float sun=smoothstep(-.04,.09,uSunTan-a.r+max(p.y-terrainLo(p.xz),0.)*.004);
+      int vn=uLow>0?16:VOL_N;for(int i=0;i<vn;i++){float f=(float(i)+j)/float(vn);float t=M*f*f*.92+M*f*.08;float dt=t-pt;pt=t;vec3 p=uCam+v*t;float s=dens(p);vec3 a=auxAt(p.xz);float sun=smoothstep(-.04,.09,uSunTan-a.r+max(p.y-terrainLo(p.xz),0.)*.004);
        vec4 q=uSM1*vec4(p,1.);vec2 e=abs(q.xy-.5);if(max(e.x,e.y)<.49&&q.z<1.)sun*=texture(tSh1,vec3(q.xy,q.z-.001));float cv=cvH(p);float bm=0.;if(cv>.01)for(int k=0;k<3;k++){vec4 h=uHoles[k];vec2 q=vec2((-p.z-h.x)/(h.w*.8),(p.x-h.y+(h.z-p.y)*.12)/4.6);bm+=smoothstep(1.25,.35,length(q));}vec3 li=cv*bm*(uZen*1.6+uHor*1.5+uSunCol*.10)*.62+uSunCol*sun*ph+am*mix(1.,.16,cv)+cv*vec3(.02,.09,.14)*.5;float tr=exp(-s*dt);S+=T*(1.-tr)*li;T*=tr;}
       gl_FragColor=vec4(S,T);}`.replace('float dens', `float terrainLo(vec2 xz){vec2 p=locP(xz);ivec2 i=ivec2(clamp(p,vec2(1.),vec2(textureSize(tLoc,0))-2.));vec2 f=fract(p);return mix(mix(texelFetch(tLoc,i,0).r,texelFetch(tLoc,i+ivec2(1,0),0).r,f.x),mix(texelFetch(tLoc,i+ivec2(0,1),0).r,texelFetch(tLoc,i+ivec2(1,1),0).r,f.x),f.y);}\nfloat dens`), { VOL_N: 28 });
     this.comp = mk(H + `
@@ -38,7 +38,7 @@ export class Post {
      void main(){vec2 u=vUv;vec2 cc=u-.5;vec3 c;float z=texture2D(tD,u).r;
       vec4 P=uIPV*vec4(vec3(u,z)*2.-1.,1.);P/=P.w;vec4 q=uPrev*vec4(P.xyz,1.);vec2 vel=(u-(q.xy/q.w*.5+.5))*uBlur;float m=length(vel);if(m>.034)vel*=.034/m;float D=distance(P.xyz,uCam);float keep=smoothstep(uRid+2.,uRid+7.,D);vel*=keep;
       float ca=.0011*dot(cc,cc)*4.*(1.+uSpd*1.6);
-      if(m*keep>.0008){vec3 s=vec3(0.);float w=0.;float j=ign(gl_FragCoord.xy)-.5;for(int i=0;i<9;i++){float t=(float(i)+j)/8.-.5;vec2 k=u+vel*t;float dd=distance(wp(k,texture2D(tD,k).r),uCam);float g=dd<uRid+2.?.02:1.;s+=vec3(texture2D(tC,k+cc*ca).r,texture2D(tC,k).g,texture2D(tC,k-cc*ca).b)*g;w+=g;}c=s/w;}
+      if(m*keep>.0008){vec3 s=vec3(0.);float w=0.;float j=ign(gl_FragCoord.xy)-.5;int bn=uLow>0?6:9;for(int i=0;i<bn;i++){float t=(float(i)+j)/float(bn-1)-.5;vec2 k=u+vel*t;float dd=distance(wp(k,texture2D(tD,k).r),uCam);float g=dd<uRid+2.?.02:1.;s+=vec3(texture2D(tC,k+cc*ca).r,texture2D(tC,k).g,texture2D(tC,k-cc*ca).b)*g;w+=g;}c=s/w;}
       else c=vec3(texture2D(tC,u+cc*ca).r,texture2D(tC,u).g,texture2D(tC,u-cc*ca).b);
       if(m*keep<.0015){vec2 e=1./vec2(textureSize(tC,0));vec3 b=(texture2D(tC,u+vec2(e.x,0.)).rgb+texture2D(tC,u-vec2(e.x,0.)).rgb+texture2D(tC,u+vec2(0.,e.y)).rgb+texture2D(tC,u-vec2(0.,e.y)).rgb)*.25;c=max(c+(c-min(b,c*3.+.1))*.22,vec3(0.));}
       vec3 B=texture2D(tB,u).rgb;c+=B*.055;

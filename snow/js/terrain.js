@@ -30,7 +30,7 @@ void main(){
  vec3 N=normalize(Ng+vec3(bump.x,0.,bump.y));
  // ---- 岩と雪の分布
  float slope=1.-N.y;float nr=1.-smoothstep(250.,1400.,dist);float gul=0.;
- if(dist>160.&&steep>.10){vec2 ds=normalize(vec2(g.y,-g.z)+1e-5);for(int i=0;i<6;i++){vec2 q=P.xz+ds*(float(i)-2.5)*mix(16.,46.,far);gul+=texture2D(tNoise,q*mix(.0085,.0032,far)).g;}gul=(gul/6.-.5)*2.4*sat((dist-160.)/300.);}
+ if(dist>160.&&steep>.10){vec2 ds=normalize(vec2(g.y,-g.z)+1e-5);int ng=uLow>0?3:6;for(int i=0;i<ng;i++){vec2 q=P.xz+ds*(float(i)-float(ng-1)*.5)*(6./float(ng))*mix(16.,46.,far);gul+=texture2D(tNoise,q*mix(.0085,.0032,far)).g;}gul=(gul/float(ng)-.5)*2.4*sat((dist-160.)/300.);}
  float strat=(texture2D(tNoise,vec2(P.y*.011+n0.r*.25,.3)).g-.5)*.10*(1.-nr);
  float rk=smoothstep(.30,.42,slope+(n1.g-.5)*.30*nr+(n0.g-.5)*.16+(n2.g-.5)*.10*nr-gul*.42+strat+bed*.5);{float cm=1.-aux.b;rk*=mix(cm,smoothstep(.34,.52,cm+(n1.g-.5)*1.1+(n2.g-.5)*.7+bed*.8),wl);}
  vec2 dx=dFdx(P.xz),dy=dFdy(P.xz);float px=max(length(dx),length(dy)),pg=sqrt(length(dx)*length(dy));
@@ -53,7 +53,7 @@ void main(){
   // 風が作った吹きだまり
   vec2 dq=vec2(P.x*.030+P.z*.012,P.z*.017-P.x*.006);float d0=texture2D(tNoise,dq).g;lump+=vec2(texture2D(tNoise,dq+vec2(.006,0.)).g-d0,texture2D(tNoise,dq+vec2(0.,.006)).g-d0)*3.2*(1.-gz);
   // 先に滑った人たちの跡
-  float rl=mix(1.,2.3,smoothstep(.06,.24,uSunTan));rp*=rl;lump*=rl;float D=-P.z;if(aux.b>.05&&dist<130.&&(D<1090.||D>1700.&&D<2860.)){float ci=clamp(D*.1,0.,341.);int c0=int(ci);float cu=P.x-mix(texelFetch(tCx,ivec2(c0,0),0).r,texelFetch(tCx,ivec2(c0+1,0),0).r,fract(ci));for(int k=0;k<6;k++){float fk=float(k);float am=1.6+fk*.55,w0=.055+.013*fk;float xo=(fk-2.5)*5.2+am*sin(D*w0+fk*2.1)+3.*sin(D*.011+fk);float sl=am*w0*cos(D*w0+fk*2.1);float q=(cu-xo)/sqrt(1.+sl*sl);float tq=abs(q)-.15;float s=mod(fk,3.)<.5?q/.19:tq/.075;float fd=smoothstep(.09,.02,px)*(1.-tr);float on=exp(-s*s);groom.x+=s*on*.34*fd*(mod(fk,3.)<.5?1.:sign(q));old+=on*fd+exp(-s*s*.3)*(1.-fd)*.9*smoothstep(130.,60.,dist);}}
+  float rl=mix(1.,2.3,smoothstep(.06,.24,uSunTan));rp*=rl;lump*=rl;float D=-P.z;if(aux.b>.05&&dist<130.&&(D<1090.||D>1700.&&D<2860.)){float ci=clamp(D*.1,0.,341.);int c0=int(ci);float cu=P.x-mix(texelFetch(tCx,ivec2(c0,0),0).r,texelFetch(tCx,ivec2(c0+1,0),0).r,fract(ci));for(int k=0;k<(uLow>0&&dist>50.?0:6);k++){float fk=float(k);float am=1.6+fk*.55,w0=.055+.013*fk;float xo=(fk-2.5)*5.2+am*sin(D*w0+fk*2.1)+3.*sin(D*.011+fk);float sl=am*w0*cos(D*w0+fk*2.1);float q=(cu-xo)/sqrt(1.+sl*sl);float tq=abs(q)-.15;float s=mod(fk,3.)<.5?q/.19:tq/.075;float fd=smoothstep(.09,.02,px)*(1.-tr);float on=exp(-s*s);groom.x+=s*on*.34*fd*(mod(fk,3.)<.5?1.:sign(q));old+=on*fd+exp(-s*s*.3)*(1.-fd)*.9*smoothstep(130.,60.,dist);}}
   Ns=normalize(N+vec3(a.x*.14+b.x*.20,0.,-a.y*.14-b.y*.20)*nf*(1.-.55*gm)*(1.-tr*.7)*(1.-.7*wl)+vec3(groom.x,0.,groom.y)+vec3(rp.x+lump.x,0.,rp.y+lump.y)*nf*(1.-.75*wl)-vec3(tg.x,0.,tg.y)*1.15);}
  float sun=sunVis(P,Ng,aux,gl_FragCoord.xy);float cave=caveIn(P);float open=mix(1.,.14,cave)*aux.g;
  float nl=dot(Ns,uSunDir),nv=sat(dot(Ns,V));vec3 H=normalize(V+uSunDir);float nh=sat(dot(Ns,H));
@@ -64,7 +64,7 @@ void main(){
  float rs=.52;c+=uSunCol*sun*sat(nl)*ggx(nh,rs*rs)*smithV(max(nv,.05),sat(nl),rs*rs)*(.028+.97*pow(1.-sat(dot(V,H)),5.))*.55;
  float tot=1.-aux.g;vec3 amb=skyAmb(Ns)*open;amb+=alb*(uSunCol*.17*sun+(uZen+uHor)*.10)*tot*2.;amb+=cave*vec3(.05,.17,.27)*.6;if(cave>.01)for(int i=0;i<3;i++){vec4 h=uHoles[i];vec2 q=vec2((-P.z-h.x)/(h.w*1.1),(P.x-h.y+1.4)/6.);amb+=cave*exp(-dot(q,q)*1.6)*(uZen*1.5+uHor*1.3+uSunCol*.05)*.75;}
  c+=alb*amb*(1.-.42*tr*(1.-sun*.4)-.10*berm*0.);c+=vec3(.02,.10,.17)*tr*(sun*.55+.18)*uSunCol.r*.35;
- if(dist<70.&&sun>.02){float lv=log2(max(pg,1e-4)*230.);float l0=floor(lv),fr=lv-l0;float gl=0.;
+ if(dist<(uLow>0?35.:70.)&&sun>.02){float lv=log2(max(pg,1e-4)*230.);float l0=floor(lv),fr=lv-l0;float gl=0.;
   for(int i=0;i<2;i++){float cs=exp2(l0+float(i))/92.;vec2 q=P.xz/cs;vec2 id=floor(q);vec3 r=hash32(id+float(i)*7.);vec2 o=fract(q)-.5-(r.xy-.5)*.6;vec3 mn=normalize(vec3((r.x-.5)*1.7,1.,(r.y-.5)*1.7)+Ns*.8-vec3(0.,.8,0.));
    float k=pow(sat(dot(mn,H)),1100.)*step(.55,r.z)*smoothstep(.30,.06,length(o));gl+=k*(i==0?1.-fr:fr);}
   c+=uSunCol*sun*gl*30.*smoothstep(70.,30.,dist)*sat(nl*4.+.2)*(1.+2.*pow(sat(dot(-V,uSunDir)),4.));}
@@ -91,14 +91,18 @@ void main(){
  gl_FragColor=vec4(finish(c,P),1.);}`;
 export class Terrain {
   constructor() {
+    this.buf = new Float32Array(MAX * 4); this.att = new THREE.InstancedBufferAttribute(this.buf, 4); this.att.setUsage(THREE.DynamicDrawUsage); this.grid = [G, G / 2].map(n => this.mk(n));
+    this.uG = { value: G }; this.lodC = { value: new THREE.Vector3() };
+    this.mesh = new THREE.Mesh(this.grid[0], mat(VS, FS, { uniforms: { uG: this.uG, uLodC: this.lodC, uRoad: { value: ROADS.map(r => new THREE.Vector4(r.d, r.x, r.h + 8, 0)) } } })); this.mesh.frustumCulled = false; this.geo = this.grid[0]; this.mesh.renderOrder = 1; // 木や人の後に描くと、隠れる雪面を塗らずに済む
+    this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.box = new THREE.Box3(); this.mm = new Map();
+  }
+  /** 軽い画質では格子を半分の細かさにする */
+  setLow(l) { this.geo = this.mesh.geometry = this.grid[l ? 1 : 0]; this.uG.value = l ? G / 2 : G; U.uLow.value = l ? 1 : 0; }
+  mk(G) {
     const g = new THREE.InstancedBufferGeometry(), v = [], ix = [];
     for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) v.push(i / G, 0, j / G);
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = j * (G + 1) + i, b = a + G + 1; (i + j) & 1 ? ix.push(a, b, a + 1, a + 1, b, b + 1) : ix.push(a, b, b + 1, a, b + 1, a + 1); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix);
-    this.buf = new Float32Array(MAX * 4); this.att = new THREE.InstancedBufferAttribute(this.buf, 4); this.att.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aNode', this.att);
-    this.lodC = { value: new THREE.Vector3() };
-    this.mesh = new THREE.Mesh(g, mat(VS, FS, { uniforms: { uG: { value: G }, uLodC: this.lodC, uRoad: { value: ROADS.map(r => new THREE.Vector4(r.d, r.x, r.h + 8, 0)) } } })); this.mesh.frustumCulled = false; this.geo = g;
-    this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.box = new THREE.Box3(); this.mm = new Map();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.setAttribute('aNode', this.att); return g;
   }
   range(x, z, s) { // ノードの高さ範囲(キャッシュ)
     const k = x + ',' + z + ',' + s; let r = this.mm.get(k); if (r) return r; let a = 1e9, b = -1e9; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const h = height(x + s * i / 4, z + s * j / 4); if (h < a) a = h; if (h > b) b = h; }
@@ -106,14 +110,14 @@ export class Terrain {
   }
   update(cam, lodPos) {
     this.lodC.value.copy(lodPos || cam.position); const c = this.lodC.value; this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.n = 0;
-    const top = S0 * 2 ** (LV - 1), R = 1; const ox = Math.floor(c.x / top), oz = Math.floor(c.z / top);
-    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) this.rec((ox + i) * top, (oz + j) * top, top);
+    const top = S0 * 2 ** (LV - 1); const ox = Math.floor(c.x / top), oz = Math.floor(c.z / top);
+    for (const i of [0, -1, 1]) for (const j of [0, -1, 1]) this.rec((ox + i) * top, (oz + j) * top, top);
     this.geo.instanceCount = this.n; this.att.clearUpdateRanges(); this.att.addUpdateRange(0, this.n * 4); this.att.needsUpdate = true;
   }
   rec(x, z, s) {
     const r = this.range(x, z, s); this.box.min.set(x, r[0], z); this.box.max.set(x + s, r[1], z + s); if (!this.fr.intersectsBox(this.box)) return;
     const c = this.lodC.value, dx = Math.max(x - c.x, c.x - x - s, 0), dz = Math.max(z - c.z, c.z - z - s, 0), d = Math.max(dx, dz);
-    if (s > S0 && d < s * .5 * RK * 1.94 ) { const h = s / 2; this.rec(x, z, h); this.rec(x + h, z, h); this.rec(x, z + h, h); this.rec(x + h, z + h, h); return; }
+    if (s > S0 && d < s * .5 * RK * 1.94 ) { const h = s / 2, a = c.x > x + h ? h : 0, b = c.z > z + h ? h : 0; this.rec(x + a, z + b, h); this.rec(x + h - a, z + b, h); this.rec(x + a, z + h - b, h); this.rec(x + h - a, z + h - b, h); return; /* 手前から描く */ }
     if (this.n < MAX) { this.buf.set([x, z, s, 0], this.n * 4); this.n++; }
   }
 }

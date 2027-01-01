@@ -14,15 +14,21 @@ function un16(buf, w, h, lo, hi) {
   return o;
 }
 function planar(buf, n, ch) { const b = buf.data, o = new Uint8Array(n * 4).fill(255); for (let c = 0; c < ch; c++) for (let i = 0; i < n; i++) o[i * 4 + c] = b[(c * n + i) * 4]; return o; }
-const TY = { pos: Float32Array, uv: Float32Array, nor: Int16Array, col: Uint8Array, joint: Uint8Array, weight: Uint8Array, mat: Uint8Array, idx: Uint32Array };
+const TY = { pos: Float32Array, uv: Float32Array, nor: Int16Array, col: Uint8Array, joint: Uint8Array, weight: Uint8Array, mat: Uint8Array };
 const SZ = { pos: 3, uv: 2, nor: 3, col: 4, joint: 4, weight: 4, mat: 1 };
+// 詰め方は tools/pack_meshes.mjs
+const zz = v => v & 1 ? -(v + 1) / 2 : v / 2;
+function unV(b, [at, mn, st], n, s, T, k) { const o = new T(n * s), m = n * s; for (let c = 0; c < s; c++) { let l = 0; for (let i = 0; i < n; i++) { const q = at + c * n + i; l += zz(b[q] << 8 | b[q + m]); if (st) { l &= 65535; o[i * s + c] = mn[c] + l * st[c]; } else o[i * s + c] = Math.min(l * k, 32767); } } return o; }
+function unI(b, [at, n]) { const o = new Uint16Array(n); let h = 0; for (let i = 0; i < n; i++) { const v = o[i] = h - zz(b[at + i] << 8 | b[at + n + i]); if (v >= h) h = v + 1; } return new THREE.BufferAttribute(o, 1); }
+/** 同じ頂点を使い、三角形の一覧だけを替えた形 */
+export const light = (g, ix) => { const q = g.isInstancedBufferGeometry ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(ix); if (g.isInstancedBufferGeometry) q.instanceCount = g.instanceCount; return q; };
 export async function loadMesh(name) {
   const [m, b] = await Promise.all([json(name + '.json'), gz(name + '.bin')]); const g = {};
   for (const p of m.parts) {
     const ge = new THREE.BufferGeometry();
     for (const k in SZ) if (p[k]) ge.setAttribute({ pos: 'position', nor: 'normal', uv: 'uv', col: 'aCol', joint: 'aJoint', weight: 'aWeight', mat: 'aMat' }[k],
-      new THREE.BufferAttribute(new TY[k](b, p[k][0], p[k][1]), SZ[k], k === 'nor' || k === 'weight' || k === 'col'));
-    ge.setIndex(new THREE.BufferAttribute(new Uint32Array(b, p.idx[0], p.idx[1]), 1)); g[p.name] = ge;
+      new THREE.BufferAttribute(unV(new Uint8Array(b), p[k], p.n, SZ[k], TY[k], k === 'nor' ? 64 : 1), SZ[k], k === 'nor' || k === 'weight' || k === 'col'));
+    ge.setIndex(unI(new Uint8Array(b), p.idx)); g[p.name] = ge; if (p.lo) ge.lo = light(ge, unI(new Uint8Array(b), p.lo)); // 遠くと影のための軽い形(頂点は共通)
   }
   return { meta: m, geo: g };
 }
@@ -40,6 +46,8 @@ export async function loadMats(d, h, aniso = 4) {
 const ftex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; return t; };
 const btex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 
+function unP(buf) { const h = new Float32Array(buf, 0, 8), b = new Uint8Array(buf, 32), n = b.length / 7, o = new Float32Array(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) o[i * 4 + c] = h[c] + (b[c * 2 * n + i] << 8 | b[(c * 2 + 1) * n + i]) * h[4 + c]; o[i * 4 + 3] = h[3] + b[6 * n + i] * h[7]; } return o; } // 詰め方は tools/pack_props.py
+
 export const W = {};
 export async function loadWorld(tick) {
   const m = W.m = await json('world.json');
@@ -48,7 +56,7 @@ export async function loadWorld(tick) {
   W.loc = un16(a, m.nx, m.nd, m.lo, m.hi); W.far = un16(b, m.fn, m.fn, m.flo, m.fhi);
   W.tLoc = ftex(W.loc, m.nx, m.nd); W.tFar = ftex(W.far, m.fn, m.fn);
   W.auxL = planar(c, m.nx * m.nd, 3); W.tAuxL = btex(W.auxL, m.nx, m.nd); W.tAuxF = btex(planar(d, m.fn * m.fn, 2), m.fn, m.fn);
-  const pr = new Float32Array(p); W.trees = pr.subarray(0, m.trees * 4); W.rocks = pr.subarray(m.trees * 4);
+  const pr = unP(p); W.trees = pr.subarray(0, m.trees * 4); W.rocks = pr.subarray(m.trees * 4);
 }
 const lut = (a, d) => { d = Math.min(Math.max(d / 10, 0), a.length - 1.001); const i = d | 0; return a[i] + (a[i + 1] - a[i]) * (d - i); };
 export const cx = d => lut(W.m.cx, d), width = d => lut(W.m.w, d);

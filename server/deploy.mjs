@@ -6,8 +6,8 @@ fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(D); const man = {},
 // 素材: [見出しの長さ u32][見出し JSON][中身…]。使う順に並べ、届いた分から渡す
 const first = ['world.json', 'local.bin', 'localaux.webp', 'far.bin', 'faraux.webp'], A = [...first, ...fs.readdirSync(G + 'assets').filter(f => !first.includes(f)).sort()], B = A.map(f => fs.readFileSync(G + 'assets/' + f)), half = ['rock_d', 'rock_n', 'mat_d', 'mat_h', 'jacket_n', 'pants_n'].map(f => f + '.webp');
 const mk = B => { const h = Buffer.from(JSON.stringify(A.map((f, i) => [f, B[i].length]))), n = Buffer.alloc(4); n.writeUInt32LE(h.length); const b = Buffer.concat([n, h, ...B]), k = put('pack', b, 'application/octet-stream'); man[`/a/${k}.bin`] = man.pack; delete man.pack; return [k, b.length]; };
-// スマホ用: 細かい模様の画像だけを半分の大きさにする
-const [pk, big] = mk(B), [ps, small] = mk(await Promise.all(A.map(async (f, i) => { if (!half.includes(f)) return B[i]; const m = await sharp(B[i]).metadata(); return sharp(B[i]).resize(m.width / 2, m.height / 2, { kernel: 'lanczos3' }).webp({ quality: 78, effort: 6 }).toBuffer(); })));
+// スマホ用: 細かい模様の画像は半分の大きさに、遠くの影と明るさのデータは少し粗くする
+const [pk, big] = mk(B), [ps, small] = mk(await Promise.all(A.map(async (f, i) => { if (/aux/.test(f)) return sharp(B[i]).webp({ quality: 74, effort: 6 }).toBuffer(); if (!half.includes(f)) return B[i]; const m = await sharp(B[i]).metadata(); return sharp(B[i]).resize(m.width / 2, m.height / 2, { kernel: 'lanczos3' }).webp({ quality: 78, effort: 6 }).toBuffer(); })));
 put('/og.jpg', fs.readFileSync(here + 'og.jpg'), 'image/jpeg');
 
 const r = await build({ entryPoints: [G + 'js/main.js'], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false, external: ['*jolt-physics.wasm.js'], alias: { three: G + 'vendor/three.module.min.js' }, legalComments: 'inline' }), js = Buffer.from(r.outputFiles[0].contents), jk = put('js', js, 'text/javascript; charset=utf-8', 1); man[`/a/${jk}.js`] = man.js; delete man.js;

@@ -132,3 +132,7 @@
 - スマホの入口: アプリ内ブラウザ(Instagram、LINE、TikTok など)は、素材を読み込む前に外部ブラウザへ案内する。縦持ちには横向きの案内を出す(`snow/js/main.js` の「スマホの入口」)。
 - 共有用の画像は `server/og.jpg`、プライバシーの説明は `/privacy`(`server/src/privacy.js`)。
 - 検索に載せるときは、`server/src/index.js` の `X-Robots-Tag` と `robots.txt` を外す。
+
+### 形や配置のデータを作り直したら
+
+`build_meshes.py` の後に `node snow/tools/pack_meshes.mjs`(軽い形を足して詰める)、`bake_terrain.py` の後に `python3 snow/tools/pack_props.py` を 1 回ずつ実行する。読み込む側は詰めた形だけを読む。

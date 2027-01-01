@@ -76,13 +76,18 @@ export class Rider {
     this.B = this.bones.map(() => new M4()); const uB = { value: this.B }; this.col = Array.from({ length: 6 }, () => C(0)); this.uBoard = { value: 0 }; this.uSnowy = { value: 0 };
     const un = { uB, tJac: { value: tex.jac }, tPan: { value: tex.pan }, uC: { value: this.col }, uBoard: this.uBoard, uSnowy: this.uSnowy, uFP: this.uFP = { value: 0 }, uNk: { value: this.J.neck.y + .02 } };
     const m = mat(BV, RF, { uniforms: un, side: THREE.DoubleSide, defines: { SH_TAPS: 16, FLAP: '.0' } }), dm = depthMat(BV, DEPTH_F, { uniforms: { uB }, side: THREE.DoubleSide, defines: { FLAP: '.0' } });
-    this.meshes = []; for (const k in body.geo) { const a = new THREE.Mesh(body.geo[k], m), b = new THREE.Mesh(body.geo[k], dm); a.frustumCulled = b.frustumCulled = false; scene.add(a); shadow.add(b); this.meshes.push(a, b); }
+    this.meshes = []; for (const k in body.geo) { const a = new THREE.Mesh(body.geo[k], m), b = new THREE.Mesh(body.geo[k].lo, dm); a.frustumCulled = b.frustumCulled = false; scene.add(a); shadow.add(b); this.meshes.push(a, b); }
     this.uFlex = { value: new THREE.Vector2() }; const f0 = { value: new THREE.Vector2() }, gd = b => depthMat(BEND + `void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(bend(position),1.);}`, DEPTH_F, { uniforms: { uFlex: b < 0 ? f0 : this.uFlex }, side: THREE.DoubleSide }), gm = b => mat(GV, GF, { uniforms: { uC: { value: this.col }, uBoard: { value: b }, uFlex: b < 0 ? f0 : this.uFlex }, side: THREE.DoubleSide });
-    const mk = (g, u) => { const p = [new THREE.Mesh(g, gm(u)), new THREE.Mesh(g, gd(u))]; scene.add(p[0]); shadow.add(p[1]); p.forEach(o => { o.matrixAutoUpdate = false; o.frustumCulled = false; }); return p; };
+    const mk = (g, u) => { const p = [new THREE.Mesh(g, gm(u)), new THREE.Mesh(g.lo || g, gd(u))]; scene.add(p[0]); shadow.add(p[1]); p.forEach(o => { o.matrixAutoUpdate = false; o.frustumCulled = false; }); return p; };
     this.gear = { skiL: mk(gear.geo.ski, 0), skiR: mk(gear.geo.ski, 0), poleL: mk(gear.geo.pole, -1), poleR: mk(gear.geo.pole, -1), board: mk(gear.geo.board, 1) };
     this.root = new M4(); this.setMode('ski'); this.s = { sw: 0, side: 1, sh: 1, crouch: .2, cv: 0, lean: 0, twist: 0, air: 0, tuck: 0, grab: 0, arm: 0, brake: 0, bump: 0, spn: 0, flp: 0, opn: 0, wnd: 0, pop: 0, imp: 0, wob: 0, tk: 0, twk: 0, gk: null, gf: 0 }; this.hand = { L: v(), R: v() };
   }
   setMode(m, st) { this.mode = m; (st || STYLE[m]).forEach((h, i) => this.col[i].set(h)); this.uBoard.value = m === 'board' ? 1 : 0; const b = m === 'board'; for (const k in this.gear) this.gear[k].forEach(o => o.visible = (k === 'board') === b); }
+  /** 遠い人は軽い形で描く。near: 自分のそばにいて、細かい影にも写るか */
+  lod(far, near) {
+    if (far !== this.far) { this.far = far; for (const a of [this.meshes, ...Object.values(this.gear)]) for (let i = 0; i < a.length; i += 2) { const g = a[i].userData.g ||= a[i].geometry; a[i].geometry = far && g.lo || g; } }
+    if (near !== this.nr) { this.nr = near; for (const a of [this.meshes, ...Object.values(this.gear)]) for (let i = 1; i < a.length; i += 2) a[i].layers.set(near ? 0 : 2); }
+  }
   show(on) { this.meshes.forEach(m => m.visible = on); for (const k in this.gear) this.gear[k].forEach(o => o.visible = on && (k === 'board') === (this.mode === 'board')); }
   set(b, p, q) { this.P[b].copy(p); this.R[b].copy(q); }
   // 2 関節 IK。rest 姿勢の骨の向き → 目標の向き
