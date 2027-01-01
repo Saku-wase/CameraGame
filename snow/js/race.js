@@ -1,6 +1,6 @@
 // レース: ライバル5人を、プレイヤーと同じ物理(Sim)で実際に滑らせる。順位・スリップストリーム・体当たり・スタートダッシュ
 import * as THREE from 'three';
-import { W, cx, width, height, normal, inForest } from './world.js';
+import { W, cx, width, height, normal, inForest, inSec } from './world.js';
 import { Sim, bot } from './sim.js';
 import { Rider } from './rider.js';
 const V3 = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -42,7 +42,7 @@ export class Race {
   think(dt) {
     if (!this.on) return; this.t += dt; const { me, L } = this;
     for (const r of this.R) {
-      const S = r.S, d = r.d, sp = S.speed; if (!S.go) continue; r.offT -= dt; r.cd -= dt; const D = S.dist, narrow = D > 1420 && D < 1820 ? .32 : inForest(D, 25) ? .30 : 1;
+      const S = r.S, d = r.d, sp = S.speed; if (!S.go) continue; r.offT -= dt; r.cd -= dt; const D = S.dist, narrow = D > 1420 && D < 1820 ? .32 : inSec(D, 25) ? .30 : 1;
       if (r.offT <= 0) { r.offT = 2.5 + this.rn() * 3.5; r.off = (this.rn() * 2 - 1) * 5 * (.5 + .5 * d.wob); }
       let off = r.off * narrow, ahead = null, ag = 1e9; for (const o of this.all) if (o !== S && !o.fin) { const gz = S.p.z - o.p.z; if (gz > 1 && gz < 13 && gz < ag && Math.abs(o.p.x - S.p.x) < 2.2) { ag = gz; ahead = o; } }
       // 前が詰まったら、少し後ろについてから横へ出て抜く

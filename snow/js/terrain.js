@@ -48,7 +48,7 @@ void main(){
  float sun=sunVis(P,Ng,aux,gl_FragCoord.xy);float cave=caveIn(P);float open=mix(1.,.14,cave)*aux.g;
  float nl=dot(Ns,uSunDir),nv=sat(dot(Ns,V));vec3 H=normalize(V+uSunDir);float nh=sat(dot(Ns,H));
  // ---- 雪: 表面下散乱 + 前方散乱 + 粒のきらめき
- vec3 alb=vec3(.90,.925,.955)*(.965+.07*n2.g);alb*=1.-.05*tr-.20*min(old,1.);float mv=inLoc(lp)?texture2D(tAuxL,(lp+.5)/vec2(textureSize(tAuxL,0))).a:0.;mv=smoothstep(.12,.85,mv+(n2.g-.5)*.22);alb*=mix(vec3(1.),vec3(.50,.60,.76),mv);
+ vec3 alb=vec3(.90,.925,.955)*(.965+.07*n2.g);alb*=1.-.05*tr-.20*min(old,1.);float mv=inLoc(lp)?texture2D(tAuxL,(lp+.5)/vec2(textureSize(tAuxL,0))).a:0.;mv=smoothstep(.34,.62,mv+(n2.g-.5)*.30+(n1.g-.5)*.16);
  vec3 wr=vec3(.03,.07,.15);vec3 df=sat((nl+wr)/(1.+wr));vec3 c=alb*uSunCol*sun*df;
  float fs=pow(sat(dot(-V,uSunDir)),5.)*(1.-nv)*(1.-nv);c+=uSunCol*sun*vec3(1.,.93,.84)*fs*.24*sat(nl*3.+.3);
  float rs=.52;c+=uSunCol*sun*sat(nl)*ggx(nh,rs*rs)*smithV(max(nv,.05),sat(nl),rs*rs)*(.028+.97*pow(1.-sat(dot(V,H)),5.))*.55;
@@ -71,7 +71,7 @@ void main(){
  if(dist>380.){float f=smoothstep(1950.,1650.,P.y+(n0.g-.5)*500.)*smoothstep(.40,.52,n1.g+.12*n0.r)*(1.-smoothstep(.34,.5,slope));f*=sat((dist-380.)/300.)*(1.-aux.b);if(inLoc(lp))f=0.;
   c=mix(c,vec3(.030,.045,.043)*(skyAmb(N)*2.+uSunCol*sun*sat(nl)*.9)+c*.12,f*.85);}
  // ---- 氷の床(洞窟)と水中のコースティクス
- float ice=cave*(1.-smoothstep(.43,.55,n1.g*.75+n2.g*.32));
+ float ice=max(cave*(1.-smoothstep(.43,.55,n1.g*.75+n2.g*.32)),mv*.95);
  if(ice>.01){vec3 R=reflect(-V,normalize(mix(N,Ns,.25)));c=mix(c,vec3(.10,.30,.40)*(amb*2.2+uSunCol*sun*sat(nl))+mix(skyBase(R),vec3(.05,.19,.30),.85)*(.08+.9*pow(1.-nv,4.)),ice*.85);}
  if(P.y<uWater&&-P.z>1700.&&-P.z<2026.){float dp=uWater-P.y;float k=caus(P.xz+P.y*.4);vec3 ab=exp(-dp*vec3(1.5,.46,.30)*(1.+1./max(V.y,.12)*.5));vec3 bed=vec3(.22,.26,.26)*(.65+.5*n2.g);c=bed*(uSunCol*max(sun,.12)*(.20+k*.38)+skyAmb(vec3(0.,1.,0.))*open)*ab+vec3(.008,.060,.082)*(1.-ab)*(open+.25);}
  gl_FragColor=vec4(finish(c,P),1.);}`;

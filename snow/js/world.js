@@ -44,10 +44,14 @@ export async function loadWorld(tick) {
 }
 const lut = (a, d) => { d = Math.min(Math.max(d / 10, 0), a.length - 1.001); const i = d | 0; return a[i] + (a[i + 1] - a[i]) * (d - i); };
 export const cx = d => lut(W.m.cx, d), width = d => lut(W.m.w, d);
-// 木立の区間。中を way(d) の線(中心線からの横位置)に沿って細い道が縫う
-export const FOREST = [[335, 498], [560, 728], [835, 1405], [2262, 2378], [2432, 2546], [2600, 2706]];
-export const inForest = (d, m = 0) => FOREST.some(([a, b]) => d > a - m && d < b + m);
-export const way = d => { let k = 0; for (const [a, b] of FOREST) if (d > a - 45 && d < b + 45) k = Math.max(k, Math.min(1, (d - a + 45) / 45, (b + 45 - d) / 45)); return k ? k * k * (3 - 2 * k) * (8 * Math.sin(d / 17) + 4 * Math.sin(d / 41 + 1)) : 0; };
+// コースの区間 [種類, 始まり, 終わり]。どれも way(d) の線(中心線からの横位置)が滑る道になる
+export const SEC = [['ridge', 100, 236], ['wood', 335, 498], ['pipe', 562, 712], ['wood', 835, 930], ['step', 952, 1080], ['gorge', 1142, 1300], ['ice', 2148, 2240], ['rock', 2264, 2370], ['bank', 2428, 2536], ['wood', 2602, 2706]];
+// 道の曲がり方: [振れ幅, 波の長さ(rad あたり m), ゆるい揺れの幅]
+export const WAVE = { ridge: [7, 30, 0], wood: [8, 17, 4], pipe: [9, 27, 0], step: [3, 30, 0], gorge: [10, 20, 0], ice: [9, 24, 0], rock: [8, 16, 2], bank: [13, 22, 0] };
+const at = (d, m, f) => SEC.some(s => d > s[1] - m && d < s[2] + m && f(s[0]));
+/** 道のある区間 / そのうち障害物を縫う区間 */
+export const inSec = (d, m = 0) => at(d, m, () => true), inForest = (d, m = 0) => at(d, m, t => t === 'wood' || t === 'rock' || t === 'gorge'), secAt = (d, m = 0) => (SEC.find(s => d > s[1] - m && d < s[2] + m) || [])[0];
+export const way = d => { let y = 0; for (const [t, a, b] of SEC) if (d > a - 40 && d < b + 40) { const k = Math.max(0, Math.min(1, (d - a + 40) / 40, (b + 40 - d) / 40)), [A, l, B] = WAVE[t]; y += k * k * (3 - 2 * k) * (A * Math.sin(d / l) + B * Math.sin(d / 41 + 1)); } return y; };
 const w0 = new Float64Array(4), w1 = new Float64Array(4);
 function bs(f, w) { const a = 1 - f; w[0] = a * a * a / 6; w[1] = (3 * f * f * f - 6 * f * f + 4) / 6; w[2] = (3 * a * a * a - 6 * a * a + 4) / 6; w[3] = f * f * f / 6; }
 function bic(D, w, h, u, v) {

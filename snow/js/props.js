@@ -1,7 +1,7 @@
 // 木・岩・氷の洞窟・湖・山小屋・旗
 import * as THREE from 'three';
 import { U, mat, depthMat } from './shaders.js';
-import { W, cx, width, height, normal, way, inForest } from './world.js';
+import { W, cx, width, height, normal, way, inForest, inSec } from './world.js';
 import { rails, local, RAMP } from './park.js';
 const nearRail = (x, z, m) => rails.some(r => { const [s, l] = local(r, { x, z }); return s > -30 && s < r.L + 22 && Math.abs(l) < m; });
 
@@ -71,7 +71,7 @@ export class Trees {
   }
 }
 
-const ROCK_V = /* glsl */`${ROT} attribute vec4 iPos; varying vec3 vP,vN,vO; void main(){float a=iPos.x*2.1+iPos.z;vec3 p=position*iPos.w*vec3(1.,.72+.5*fract(iPos.x),1.);p.y-=.28*iPos.w;p.xz=rot(a)*p.xz;vN=normal;vN.xz=rot(a)*vN.xz;vO=p;vP=p+iPos.xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
+const ROCK_V = /* glsl */`${ROT} attribute vec4 iPos; varying vec3 vP,vN,vO; void main(){float a=iPos.x*2.1+iPos.z;vec3 p=position*iPos.w*vec3(1.,(.72+.5*fract(iPos.x))*(1.+.95*smoothstep(2.45,2.6,iPos.w)*step(2264.,-iPos.z)*step(-iPos.z,2372.)),1.);p.y-=.28*iPos.w;p.xz=rot(a)*p.xz;vN=normal;vN.xz=rot(a)*vN.xz;vO=p;vP=p+iPos.xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 export const TRI = /* glsl */`uniform sampler2D tRockD,tRockN;
 vec3 tri(vec3 P,inout vec3 N,float k,out float ro){vec3 w=pow(abs(N),vec3(5.));w/=w.x+w.y+w.z;vec3 c=texture2D(tRockD,P.zy*k).rgb*w.x+texture2D(tRockD,P.xz*k).rgb*w.y+texture2D(tRockD,P.xy*k).rgb*w.z;
  vec3 a=texture2D(tRockN,P.zy*k).rgb,b=texture2D(tRockN,P.xz*k).rgb,d=texture2D(tRockN,P.xy*k).rgb;N=normalize(N+vec3(0.,a.g*2.-1.,a.r*2.-1.)*w.x+vec3(b.r*2.-1.,0.,b.g*2.-1.)*w.y+vec3(d.r*2.-1.,d.g*2.-1.,0.)*w.z);ro=dot(vec3(a.b,b.b,d.b),w);return c;}`;
@@ -226,7 +226,7 @@ export function park(scene, shadow, R) {
 }
 export function gates(scene, shadow) {
   const G = [], lane = way; const D = [115, 205, 380, 445, 610, 690, 850, 930, 1010, 1175, 1255, 1450, 1510, 1620, 2215, 2290, 2470, 2640, 2720, 2800, 2985, 3060, 3215, 3300];
-  D.forEach((d, i) => { const w = width(d); let u = Math.sin(i * 1.9 + .6) * w * .30; if (inForest(d, 15)) u = lane(d); if (d > 1420 && d < 1640) u = Math.sin(i * 1.7) * 5; const x = cx(d) + u, h = inForest(d, 15) ? 2.9 : d > 1420 && d < 1640 ? 3.2 : 4.2; G.push({ d, x, h, z: -d, hit: 0, t: 0 }); });
+  D.forEach((d, i) => { const w = width(d); let u = Math.sin(i * 1.9 + .6) * w * .30; if (inSec(d, 15)) u = lane(d); if (d === 3215) u = 8; if (d > 1420 && d < 1640) u = Math.sin(i * 1.7) * 5; const x = cx(d) + u, h = inSec(d, 15) ? 2.9 : d > 1420 && d < 1640 ? 3.2 : 4.2; G.push({ d, x, h, z: -d, hit: 0, t: 0 }); });
   const pole = new THREE.CylinderGeometry(.022, .03, 2.5, 8); pole.translate(0, 1.0, 0); const cloth = new THREE.PlaneGeometry(.62, .92, 10, 8); cloth.translate(.335, 1.72, 0);
   const A = new Float32Array(G.length * 8), S = new Float32Array(G.length * 2); G.forEach((g, i) => { for (const s of [0, 1]) { const x = g.x + (s ? 1 : -1) * g.h; A.set([x, height(x, g.z), g.z, s ? 1 : -1], (i * 2 + s) * 4); } });
   const vs = c => `attribute vec4 iPos; attribute float iHit; varying vec3 vP,vN; varying vec2 vUv; varying float vH; void main(){vec3 p=position;vec3 n=normal;p*=1.+.55*smoothstep(50.,130.,distance(uCam.xz,iPos.xz));vH=iHit;vUv=uv;
