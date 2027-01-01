@@ -1,6 +1,7 @@
 """コース地形を事前計算して assets/ に書き出す。 python3 tools/bake_terrain.py
 座標: x=横, d=下り方向の距離(ワールド z=-d), 高さは m。"""
 import numpy as np, gzip, json, os
+from pack_heights import pack
 from numba import njit, prange
 from scipy.ndimage import gaussian_filter, zoom, map_coordinates
 OUT=os.path.join(os.path.dirname(__file__),'..','assets')
@@ -248,9 +249,7 @@ print(len(trees),'trees',len(rocks),'rocks')
 # ---------- 書き出し ----------
 def w16(a,name,lo,hi):
     q=np.clip((a-lo)/(hi-lo)*65535+.5,0,65535).astype(np.uint16)
-    dl=np.diff(q.astype(np.int32),axis=1,prepend=0).astype(np.uint16)
-    b=(dl>>8).astype(np.uint8).tobytes()+(dl&255).astype(np.uint8).tobytes()
-    open(f'{OUT}/{name}','wb').write(gzip.compress(b,9))
+    open(f'{OUT}/{name}','wb').write(pack(q,2 if name=='far.bin' else 0))
 def w8(chs,name): open(f'{OUT}/{name}','wb').write(gzip.compress(np.stack([np.clip(c*255+.5,0,255).astype(np.uint8) for c in chs],0).tobytes(),9))
 lo,hi=float(loc.min())-1,float(loc.max())+1;flo,fhi=float(far.min())-1,float(far.max())+1
 w16(loc,'local.bin',lo,hi);w16(far,'far.bin',flo,fhi)

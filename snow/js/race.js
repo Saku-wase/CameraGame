@@ -87,7 +87,7 @@ export class Race {
   table() { if (this.net) return this.netTable(); const est = S => S.fin ? S.time : S.time + (W.m.finish - S.dist) / Math.max(18, S.dist / Math.max(1, S.time)); return this.all.map(S => ({ S, me: S === this.me, n: this.name.get(S)?.n || 'あなた', c: this.name.get(S)?.c, t: est(S), fin: S.fin })).sort((a, b) => a.t - b.t); }
   /** オンラインの結果。順番はサーバーの表に従い、まだ滑っている人は「滑走中」 */
   netTable() {
-    const N = this.net, T = N.tab && !N.dead ? N.tab : [], at = new Map(T.map((q, i) => [q.s, [q, i]])), A = this.all.map(S => { const s = S === this.me ? S.slot : N.slot.findIndex(r => r?.S === S), [q, i] = at.get(s) || [{}, 9]; return { S, me: S === this.me, n: S === this.me ? 'あなた' : this.name.get(S).n, c: this.name.get(S)?.c, t: q.fin || (S.fin ? S.time : 0), out: q.out || S.out, i }; });
-    return A.sort((a, b) => (a.out || 0) - (b.out || 0) || (a.t && b.t ? a.t - b.t : a.t ? -1 : b.t ? 1 : N.over ? a.i - b.i : b.S.dist - a.S.dist));
+    const N = this.net, T = N.tab && !N.dead ? N.tab : [], at = new Map(T.map((q, i) => [q.s, [q, i]])), A = this.all.map(S => { const s = S === this.me ? S.slot : N.slot.findIndex(r => r?.S === S), [q, i] = at.get(s) || [{}, 9]; return { S, me: S === this.me, n: S === this.me ? 'あなた' : this.name.get(S).n, c: this.name.get(S)?.c, t: q.fin || (S.fin ? S.time : 0), out: q.out || S.out, bad: q.bad, i }; });
+    return A.sort((a, b) => (a.out || 0) - (b.out || 0) || (a.bad || 0) - (b.bad || 0) || (a.t && b.t ? a.t - b.t : a.t ? -1 : b.t ? 1 : N.over ? a.i - b.i : b.S.dist - a.S.dist));
   }
 }

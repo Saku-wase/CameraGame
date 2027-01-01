@@ -9,8 +9,8 @@ async function gz(f) {
 async function pix(f) { const im = await createImageBitmap(await (await fetch(url(f))).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(im.width, im.height).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); const r = c.getImageData(0, 0, im.width, im.height); im.close(); return r; }
 const json = f => fetch(url(f)).then(r => r.json());
 function un16(buf, w, h, lo, hi) {
-  const b = new Uint8Array(buf), n = w * h, o = new Float32Array(n), k = (hi - lo) / 65535;
-  for (let y = 0, i = 0; y < h; y++) { let a = 0; for (let x = 0; x < w; x++, i++) { a = (a + (b[i] << 8) + b[n + i]) & 65535; o[i] = lo + a * k; } }
+  const a = new Uint8Array(buf), sh = a[0], b = a.subarray(1), n = w * h, o = new Float32Array(n), q = new Int32Array(n), k = (hi - lo) * (1 << sh) / 65535; // 作り方は tools/pack_heights.py
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const z = b[i] << 8 | b[n + i], e = z & 1 ? -(z + 1) / 2 : z / 2; q[i] = 65535 & e + (x && y ? q[i - 1] + q[i - w] - q[i - w - 1] : x ? q[i - 1] : y ? q[i - w] : 0); o[i] = lo + q[i] * k; }
   return o;
 }
 function planar(buf, n, ch) { const b = buf.data, o = new Uint8Array(n * 4).fill(255); for (let c = 0; c < ch; c++) for (let i = 0; i < n; i++) o[i * 4 + c] = b[(c * n + i) * 4]; return o; }

@@ -4,6 +4,7 @@ import { guest } from '../../snow/js/names.js';
 import { HTML, FILES } from '../dist/site.js';
 import { Book, hash, KEY } from './book.js';
 import { ADMIN } from './admin.js';
+import { PRIVACY } from './privacy.js';
 export { Book };
 const MAX = 6, WAIT = 10e3, BACK = 10e3, IDLE = 10 * 60e3, COUNT = 4200, FINISH = 2850, MINT = 95, AFTER = 60e3, LIMIT = 8 * 60e3;
 const fail = (s, m) => new Response(m, { status: s }), CODE = /^[A-HJ-NP-Z2-9]{6}$/, num = x => typeof x === 'number' && Number.isFinite(x);
@@ -12,6 +13,7 @@ const code = () => { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...cr
 const HEAD = { 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' }; // 宣伝を始めるときに X-Robots-Tag を外す
 async function site(u, req, env) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'method'); if (u.pathname === '/') return new Response(HTML, { headers: { ...HEAD, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
+  if (u.pathname === '/privacy') return new Response(PRIVACY, { headers: { ...HEAD, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
   if (u.pathname === '/admin') return new Response(ADMIN, { headers: { ...HEAD, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
   if (u.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: HEAD }); const f = Object.hasOwn(FILES, u.pathname) && FILES[u.pathname]; if (!f) return fail(404, 'not found');
   const b = await env.FILES.get(f.key, { type: 'stream', cacheTtl: 86400 }); if (!b) return fail(503, 'missing'); const h = { ...HEAD, 'Content-Type': f.type, 'Cache-Control': u.pathname.startsWith('/a/') ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
