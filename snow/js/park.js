@@ -15,7 +15,7 @@ export const LAY = [
   // 村の右: 階段の手すり
   { d: 2708, u: 20, L: 24, t: 'rail', w: .14, c: 1, n: '階段の手すり' }, { d: 2744, u: 20, L: 24, t: 'rail', w: .14, c: 0, n: '階段の手すり' }, { d: 2780, u: 20, L: 24, t: 'rail', w: .14, c: 1, n: '階段の手すり' },
 ];
-export const NAME = { log: '丸太', pipe: 'パイプライン', fence: '木の柵', box: 'ボックス', rail: 'レール', kink: 'キンクレール', wave: 'ウェーブボックス', rainbow: 'レインボーボックス' };
+export const NAME = { log: '丸太', pipe: 'パイプライン', fence: '木の柵', box: 'ボックス', rail: 'レール', kink: 'キンクレール', wave: 'ウェーブボックス', rainbow: 'レインボーボックス', zip: 'ジップライン' };
 // ジャンプ台 [d, 横位置, 高さ, 半幅]。2380m より先はパークの右の列
 const KICK = [[305, 7, 1.7, 8], [520, 4, 2.0, 9], [800, -4, 1.8, 9], [1044, 9, 1.8, 8], [2118, 9, 2.2, 9], [2468, 17, 1.5, 8], [2530, 17, 2.1, 9], [2594, 17, 1.6, 8]], ROLL = { d: 2500, u: 0, n: 3, p: 16, h: .9, w: 7 };
 /** 高さデータにキッカーとウェーブを足す(地形を読み込んだ直後に一度だけ) */
@@ -35,6 +35,7 @@ export function buildRails() {
     r.y = s => { if (s >= 0) return base(Math.min(1, s / l)) + up; const e = g(s), k = ss(-RAMP, 0, s); return e + (top - g(0)) * k; };
     r.g = g; rails.push(r);
   }
+  { const d0 = 1941, d1 = 2045, u = -8, x0 = cx(d0) + u, x1 = cx(d1) + u, L = Math.hypot(x1 - x0, d1 - d0), tx = (x1 - x0) / L, tz = (d0 - d1) / L, g = s => height(x0 + tx * s, -d0 + tz * s), a = g(0) + .5, b = g(L) + 1.3; rails.push({ d: d0, u, L, t: 'zip', w: .1, n: 'ジップライン', x0, z0: -d0, tx, tz, yaw: Math.atan2(tx, -tz), g, y: s => { const q = Math.max(0, s / L); return a + (b - a) * q - 6 * q * (1 - q) * .6; } }); } // y は足の高さ。索はその 2.15m 上
   return rails;
 }
 export const local = (r, p) => { const dx = p.x - r.x0, dz = p.z - r.z0; return [dx * r.tx + dz * r.tz, -dx * r.tz + dz * r.tx]; }; // [沿う距離, 右へのずれ]

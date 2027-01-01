@@ -30,7 +30,7 @@ export async function loadTex(f, srgb, aniso = 8) {
   t.anisotropy = aniso; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
 }
 /** 縦に n 枚並んだ色と高さの画像を、1 枚の配列テクスチャにまとめる */
-export async function loadMats(d, h, aniso = 8) {
+export async function loadMats(d, h, aniso = 4) {
   const [a, b] = await Promise.all([d, h].map(async f => { const im = await createImageBitmap(await (await fetch(url(f))).blob()), c = new OffscreenCanvas(im.width, im.height).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); const r = c.getImageData(0, 0, im.width, im.height); im.close(); return r; }));
   const w = a.width, o = new Uint8Array(a.data.buffer); for (let i = 3; i < o.length; i += 4) o[i] = b.data[i - 1]; const t = new THREE.DataArrayTexture(o, w, w, a.height / w);
   t.format = THREE.RGBAFormat; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;

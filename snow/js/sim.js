@@ -16,7 +16,7 @@ export const GRAB = { ski: { n: 'safety', l: 'japan', r: 'mute', u: 'nose', d: '
 export class Sim {
   constructor(gates, grid) { this.gates = gates; this.p = new V3(); this.v = new V3(); this.n = new V3(0, 1, 0); this.ev = []; if (grid) this.grid = grid; else this.buildGrid(); this.reset('ski'); }
   buildGrid() { this.grid = new Map(); const add = (x, y, z, r, k) => { const q = (x >> 3) + ',' + (z >> 3); (this.grid.get(q) || this.grid.set(q, []).get(q)).push([x, y, z, r, k, 0]); }; const T = W.trees, R = W.rocks; for (let i = 0; i < T.length; i += 4) add(T[i], T[i + 1], T[i + 2], .20 * T[i + 3], 0); for (let i = 0; i < R.length; i += 4) { add(R[i], R[i + 1], R[i + 2], R[i + 3] * .72, 1); if (R[i + 3] > 2 && laneAt(R[i], -R[i + 2], 18) === 4) this.grid.get((R[i] >> 3) + ',' + (R[i + 2] >> 3)).at(-1)[6] = R[i + 1] + R[i + 3] * 1.15; } for (const o of W.objs || []) { const q = (o[0] >> 3) + ',' + (o[2] >> 3); (this.grid.get(q) || this.grid.set(q, []).get(q)).push([o[0], o[1], o[2], o[3], 1, 0, o[4], o[5], o[6]]); } }
-  reset(kind) { Object.assign(this, { kind, K: KIND[kind], yaw: 0, lean: 0, lv: 0, on: true, air: 0, spin: 0, flip: 0, sv: 0, fv: 0, grab: 0, grabT: 0, charge: 0, speed: 0, slip: 0, score: 0, flow: 0, boost: 0, combo: 1, comboT: 0, time: 0, dist: 0, max: 0, fin: false, crash: 0, near: 0, gateN: 0, tricks: 0, bestTrick: null, bestAir: 0, carve: 0, carveS: 0, bump: 0, water: 0, load: 1, wall: 0, brake: 0, tuck: 0, inv: 0, tw: 0, airTime: 0, offT: 0, go: false, launchY: 0, miss: 0, idle: 0, latch: 0, streak: 0, jd: 0, sw: 0, sw0: 0, rv: 0, lj: 0, gk: null, gh: 0, gs: [], fm: 0, sg: null, fg: null, gn: 0, popv: 0, rail: null, rg: null, rs: 0, rl: 0, ry: 0, rq: 0, rsp: 0, rD: [0, 0, 0], sd: 1, last: null, lastT: 0, press: 0, railM: 0, railN: 0, park0: -1, parkP: 0, medal: 0, gp: 0, onT: 0, rep: {}, rp: null, vp: 0, dash: 0, dashT: 0, dashC: 0, dodge: 0 }); const d = 6; Y = -1e9; this.p.set(cx(d), 0, -d); this.p.y = height(this.p.x, this.p.z); this.v.set(0, 0, 0); normal(this.p.x, this.p.z, this.n); this.gates.reset(); this.ev.length = 0; }
+  reset(kind) { Object.assign(this, { kind, K: KIND[kind], yaw: 0, lean: 0, lv: 0, on: true, air: 0, spin: 0, flip: 0, sv: 0, fv: 0, grab: 0, grabT: 0, charge: 0, speed: 0, slip: 0, score: 0, flow: 0, boost: 0, combo: 1, comboT: 0, time: 0, dist: 0, max: 0, fin: false, crash: 0, near: 0, gateN: 0, tricks: 0, bestTrick: null, bestAir: 0, carve: 0, carveS: 0, bump: 0, water: 0, load: 1, wall: 0, brake: 0, tuck: 0, inv: 0, tw: 0, airTime: 0, offT: 0, go: false, launchY: 0, miss: 0, idle: 0, latch: 0, streak: 0, jd: 0, sw: 0, sw0: 0, rv: 0, lj: 0, gk: null, gh: 0, gs: [], fm: 0, sg: null, fg: null, gn: 0, popv: 0, rail: null, rg: null, rs: 0, rl: 0, ry: 0, rq: 0, rsp: 0, rD: [0, 0, 0], sd: 1, last: null, lastT: 0, press: 0, railM: 0, railN: 0, park0: -1, parkP: 0, medal: 0, gp: 0, onT: 0, rep: {}, rp: null, vp: 0, dash: 0, dashT: 0, dashC: 0, dodge: 0, zt: -9, zq: 0 }); const d = 6; Y = -1e9; this.p.set(cx(d), 0, -d); this.p.y = height(this.p.x, this.p.z); this.v.set(0, 0, 0); normal(this.p.x, this.p.z, this.n); this.gates.reset(); this.ev.length = 0; }
   emit(t, o = {}) { this.ev.push({ t, ...o }); }
   addScore(n, label, big = 0) { const s = Math.round(n * this.combo); this.score += s; if (label) this.emit('score', { label, pts: s, big, combo: this.combo }); }
   addFlow(x) { this.flow = clamp(this.flow + x, 0, 1); }
@@ -29,7 +29,7 @@ export class Sim {
     // 手を離しているときは、ゆるくコースの真ん中へ
     this.idle = Math.abs(s) < .05 && !i.jump && !i.up && !i.down ? this.idle + dt : 0; if (this.idle > 1.5 && this.on && !this.fin && !inSec(d, 10, p.x)) { const la = 12 + hs, tx = cx(d + la); s = clamp(wrap(Math.atan2(tx - p.x, la) - Math.atan2(v.x, -v.z)) * 1.6, -.3, .3); }
     // レールの正面にいるときは、入り口へ軽く寄せる
-    if (this.on && !this.fin && Math.abs(i.steer) < .35 && hs > 5) for (const r of rails) { const [a, b] = local(r, p); if (a > -42 && a < -RAMP && Math.abs(b) < 3.4) { const la = Math.max(9, -a), ax = r.x0 - r.tx * RAMP * .5, az = r.z0 - r.tz * RAMP * .5; s = clamp(wrap(Math.atan2(ax - p.x + r.tx * Math.max(0, 9 + a), la) - Math.atan2(v.x, -v.z)) * 3, -.5, .5); } }
+    if (this.on && !this.fin && Math.abs(i.steer) < .35 && hs > 5) for (const r of rails) { const [a, b] = local(r, p); if (r.t === 'zip' && this.time - this.zt > 2) continue; if (a > -42 && a < -RAMP && Math.abs(b) < 3.4) { const la = Math.max(9, -a), ax = r.x0 - r.tx * RAMP * .5, az = r.z0 - r.tz * RAMP * .5; s = clamp(wrap(Math.atan2(ax - p.x + r.tx * Math.max(0, 9 + a), la) - Math.atan2(v.x, -v.z)) * 3, -.5, .5); } }
     // コースの外へ出すぎない見えない手助け
     const u = p.x - cx(d), w = width(d); const ex = Math.abs(u) - w * 1.05; if (ex > 0) { const f = clamp(ex / 16, 0, 1); if (this.on) s = clamp(s + Math.sign(u) * -f * 1.3, -1, 1); }
     if (this.on) {
@@ -67,7 +67,7 @@ export class Sim {
     let h1 = height(p.x, p.z), wet = 0; if (h1 < W.m.waterY && -p.z > LAKE[0] && -p.z < LAKE[1]) { h1 = W.m.waterY - .02; wet = 1; }
     if (this.on) { const gap = p.y - h1; if (gap > .05) { const nn = normal(p.x, p.z, new V3()), sep = v.dot(nn); const st = clamp((.84 - nn.y) / .22, 0, 1); if (gap > .30 - .20 * st || sep > 1.6 - 1.2 * st) { this.take(); } else p.y = lerp(p.y, h1, Math.min(1, dt * 26)); } else p.y = Math.max(h1, lerp(p.y, h1, .5)); }
     else if (p.y <= h1 && this.air > .06) this.land(h1, wet);
-    if (this.crash <= 0) this.tryRail(h1); if (this.rail) return;
+    if (i.jumpUp) this.zt = this.time; if (this.crash <= 0 && this.time - this.zt < 1.15) this.tryZip(); if (this.crash <= 0 && !this.rail) this.tryRail(h1); if (this.rail) return;
     if (i.boostHit && this.flow >= .33 && !this.fin && this.boost < .5) { this.flow -= .33; this.boost += 1.5; this.emit('boost'); }
     this.hits(dt); this.after(); if (!this.fin && this.dist > W.m.finish) { this.fin = true; this.carveS = 0; this.emit('finish'); }
     if (this.speed < 1.2 && !this.fin) { this.offT += dt; if (this.offT > 4) { this.crash = .01; } } else this.offT = 0;
@@ -76,7 +76,8 @@ export class Sim {
   // ---------- スワイプ: 雪上は横っ飛び・ホップ・雪しぶき、空中は回転、レールは隣へ飛び移る ----------
   swipe(k) {
     if (this.fin) return; const { v, K } = this, s = k === 'r' ? 1 : k === 'l' ? -1 : 0, hs = Math.hypot(v.x, v.z), a = Math.atan2(v.x, -v.z);
-    if (this.rail) { if (this.rs < 0 || k === 'd') return; const r = this.rail; this.offRail(); v.y += s ? 2.7 : K.pop; if (s) { v.x -= r.tz * s * 3.6; v.z += r.tx * s * 3.6; } this.jd = 1; this.charge = 0; this.emit('jump', { pw: 2.6 }); this.emit('hop'); return; }
+    if (k === 'u') this.zt = this.time; if (this.rail && this.rail.t === 'zip' && s) { this.zq += s * 2 * Math.PI; this.emit('snap', { d: k }); return; }
+    if (this.rail) { if (this.rail.t === 'zip' && this.rs < 8) return; if (this.rs < 0 || k === 'd') return; const r = this.rail; this.offRail(); v.y += s ? 2.7 : K.pop; if (s) { v.x -= r.tz * s * 3.6; v.z += r.tx * s * 3.6; } this.jd = 1; this.charge = 0; this.emit('jump', { pw: 2.6 }); this.emit('hop'); return; }
     if (this.on) { if (this.dashC > 0 || hs < 4) return;
       if (s) { this.dash = s; this.dashT = .34; this.dashC = .6; this.lv += s * 2.4; if (!this.ai && this.ahead(a, hs)) this.dodge = this.time + .55; this.emit('dash', { dir: s }); }
       else if (k === 'u') { const pw = K.pop * 1.12; this.dashC = .25; v.y += pw; v.addScaledVector(this.n, .4); this.charge = 0; this.take(); this.jd = 1; this.emit('jump', { pw }); this.emit('hop'); }
@@ -90,12 +91,14 @@ export class Sim {
   // ---------- レール・ボックス ----------
   tryRail(h1) {
     const { p, v } = this; if (this.fin || this.inv > .8) return; const hs = Math.hypot(v.x, v.z); for (const r of rails) {
-      if (Math.abs(p.z - r.z0) > 60) continue; const [s, l] = local(r, p); if (s < -RAMP || s > r.L - 1) continue; const al = (v.x * r.tx + v.z * r.tz) / (hs + .01), y = r.y(s), a = Math.abs(l); if (r === this.last && this.time - this.lastT < .5) continue;
+      if (Math.abs(p.z - r.z0) > 60 || r.t === 'zip') continue; const [s, l] = local(r, p); if (s < -RAMP || s > r.L - 1) continue; const al = (v.x * r.tx + v.z * r.tz) / (hs + .01), y = r.y(s), a = Math.abs(l); if (r === this.last && this.time - this.lastT < .5) continue;
       if (al > .8 && hs > 4 && (s < .6 && this.on && a < 1.35 || !this.on && this.air > .1 && a < r.w + .95 && p.y < y + .10 && p.y > y - (s < 2 ? .6 : .3) && v.y < 1.5)) { this.mount(r, s, l, y); return; }
       if (!this.on && a < r.w + 1.2 && p.y > y && p.y < y + 2.2 && v.y < 0) { const q = l * Math.min(1, 3.5 * this.dt_); p.x += r.tz * q; p.z -= r.tx * q; } // 真上から降りるときの吸い付き
       if (s > .3 && a < r.w + .30 && p.y < y - .2 && r.t !== 'rainbow') { const sg = l < 0 ? -1 : 1, q = r.w + .30 - a, vl = -v.x * r.tz + v.z * r.tx; p.x -= r.tz * sg * q; p.z += r.tx * sg * q; if (vl * sg < 0) { v.x += r.tz * vl; v.z -= r.tx * vl; } }
     }
   }
+  // ジップライン: 上スワイプかジャンプのあと、持ち手の前を通るとつかむ
+  tryZip() { const { p } = this; if (this.fin) return; for (const r of rails) if (r.t === 'zip') { const [s, l] = local(r, p); if (s > -24 && s < 7 && Math.abs(l) < 7) { const q = l * Math.min(1, 3.2 * this.dt_); p.x += r.tz * q; p.z -= r.tx * q; } if (s < -1.5 || s > 7 || Math.abs(l) > 3.4) continue; const y = r.y(Math.max(0, s)); this.on = true; this.spin = this.flip = this.sv = this.fv = this.grab = 0; this.zt = -9; this.zq = 0; this.mount(r, Math.max(0, s), l, y); } }
   rname(t) { return NAME[t]; }
   mount(r, s, l, y) {
     const from = !this.on && this.rg && this.rg !== r;
@@ -105,15 +108,15 @@ export class Sim {
   grind(dt, i) {
     const { p, v, n, K } = this, r = this.rail; const e = .25, ty = (r.y(this.rs + e) - r.y(this.rs - e)) / (2 * e), c = 1 / Math.hypot(1, ty); if (this.comboT > 0) this.comboT = Math.max(3, this.comboT - dt); this.bump = 0; this.water = 0; this.carve = 0; this.slip = 0; this.air = this.airTime = 0; this.inv = Math.max(0, this.inv - dt);
     this.brake += ((i.down && i.grab ? 1 : 0) - this.brake) * dt * 8; this.tuck *= 1 - dt * 6; this.charge = i.jump ? Math.min(1, this.charge + dt * 2.4) : this.charge; const boost = this.boost > 0 ? 6 : 0; if (boost) this.boost -= dt; if (i.boostHit && this.flow >= .33 && this.boost < .5) { this.flow -= .33; this.boost += 1.5; this.emit('boost'); }
-    this.rsp = Math.max(6, this.rsp + (-G * ty * c - .25 - .0055 * this.rsp ** 2 + boost * .6) * dt); this.rs += this.rsp * c * dt; this.rl *= Math.exp(-10 * dt); this.ry *= Math.exp(-13 * dt); const s = this.rs;
+    this.rsp = Math.max(6, this.rsp + (-G * ty * c - .25 - (r.t === 'zip' ? .0078 : .0055) * this.rsp ** 2 + boost * .6) * dt); this.rs += this.rsp * c * dt; this.rl *= Math.exp(-10 * dt); this.ry *= Math.exp(-13 * dt); const s = this.rs;
     p.set(r.x0 + r.tx * s - r.tz * this.rl, r.y(Math.min(s, r.L)) + this.ry, r.z0 + r.tz * s + r.tx * this.rl); v.set(r.tx * c, ty * c, r.tz * c).multiplyScalar(this.rsp); n.set(-r.tx * ty * c, c, -r.tz * ty * c); this.speed = this.rsp; this.max = Math.max(this.max, this.speed); this.yaw += wrap(r.yaw - this.yaw) * Math.min(1, dt * 12); this.lean *= 1 - dt * 8;
     // ← → で板を横に。スキーは細いレールでは最初から横向き
-    const st = clamp(i.steer, -1, 1); if (Math.abs(st) > .3) this.sd = Math.sign(st); const auto = this.kind === 'ski' && r.w < .3, tg = s < -.6 ? 0 : Math.abs(st) > .3 ? st * 1.45 : auto ? this.sd * 1.40 : 0; this.spin += (tg - this.spin) * (1 - Math.exp(-9 * dt)); this.sv = 0; this.tw += (st - this.tw) * dt * 7; const pr = s > 0 ? (i.up ? 1 : 0) - (i.down ? 1 : 0) : 0; this.press += (pr - this.press) * (1 - Math.exp(-9 * dt));
+    const st = clamp(i.steer, -1, 1); if (Math.abs(st) > .3) this.sd = Math.sign(st); const zip = r.t === 'zip', auto = this.kind === 'ski' && r.w < .3, tg = zip ? st * .7 + this.zq : s < -.6 ? 0 : Math.abs(st) > .3 ? st * 1.45 : auto ? this.sd * 1.40 : 0; this.spin += (tg - this.spin) * (1 - Math.exp(-(zip ? 5 : 9) * dt)); this.sv = 0; this.tw += (st - this.tw) * dt * 7; const pr = s > 0 ? (i.up ? 1 : 0) - (i.down ? 1 : 0) : 0; this.press += (pr - this.press) * (1 - Math.exp(-9 * dt));
     if (s > 0) { const q = Math.abs(this.press) > .5 ? 2 : Math.abs(this.spin) > .9 ? 1 : 0, m = this.rsp * dt; this.rD[q] += m; if (q === 2) this.rq = Math.sign(this.press); this.railM += m; this.addFlow(dt * .05); }
-    if (i.jumpUp && s > -1) { const pw = K.pop * .7 * (.55 + .85 * this.charge); this.offRail(); v.y += pw; this.sv = st * K.spin * .6; this.jd = 1; this.charge = 0; this.emit('jump', { pw }); } else if (s >= r.L) this.offRail(); this.after();
+    if (zip) this.press = 0; if (i.jumpUp && s > (zip ? 8 : -1)) { const pw = K.pop * .7 * (.55 + .85 * this.charge); this.offRail(); v.y += pw; this.sv = st * K.spin * .6; this.jd = 1; this.charge = 0; this.emit('jump', { pw }); } else if (s >= r.L) this.offRail(); this.after();
   }
   offRail() {
-    const r = this.rail, D = this.rD, m = D[0] + D[1] + D[2], sp = this.spin; this.rail = null; this.last = r; this.lastT = this.time; this.take(); this.rg = r; this.spin = sp; this.sv = 0; if (m < 3) return; this.railN++;
+    const r = this.rail, D = this.rD, m = D[0] + D[1] + D[2], sp = this.spin; this.rail = null; this.last = r; this.lastT = this.time; this.take(); this.rg = r; this.spin = sp; this.sv = 0; if (r.t === 'zip') { const t = Math.round(Math.abs(this.zq) / 2 / Math.PI) * 360; this.spin = wrap(sp); this.addScore(m * 9 + t * 1.6, 'ジップライン ' + (t ? t + ' ' : '') + Math.round(m) + 'm', 1); this.bumpCombo(); this.addFlow(.2); if (m > r.L * .8) this.emit('goal', { k: 'zip' }); return; } if (m < 3) return; this.railN++;
     const q = D[2] > m * .3 ? 2 : D[1] > m * .35 ? 1 : 0, nm = q === 2 ? (this.rq > 0 ? 'ノーズプレス' : 'テールプレス') : q === 1 ? (this.kind === 'board' ? 'ボードスライド' : 'レールスライド') : this.kind === 'board' ? '50-50' : 'ストレート', full = m > r.L * .85, key = nm + r.t, k = this.rep[key] = (this.rep[key] || 0) + 1;
     this.addScore((D[0] * 16 + D[1] * 28 + D[2] * 40) * (full ? 1.4 : 1) * [1, .8, .6][Math.min(2, k - 1)], `${r.n || NAME[r.t]} ${nm} ${Math.round(m)}m`, 1); if (q || full) this.bumpCombo(); this.comboT = Math.max(this.comboT, 5); this.addFlow(full ? .12 : .05); if (full) this.emit('perfect'); if (r.n === '大倒木' && m > r.L * .8) this.emit('goal', { k: 'trunk' });
   }

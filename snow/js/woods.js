@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { W, cx, height, way, LANE, laneU, WOODS } from './world.js';
 import { mat } from './shaders.js';
+import { CULL } from './props.js';
+import { rails } from './park.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
 const rng = q => () => (q = q * 16807 % 2147483647) / 2147483647, [D0, D1] = WOODS, TR = LANE.findIndex(l => l.t === 'trunk'), BR = LANE.findIndex(l => l.t === 'brook');
 /** 中央の道に横たわる、中をくぐれる大木。d: 入り口 L: 長さ R: 内側の半径 */
@@ -28,6 +30,7 @@ const BARK = `float gr=texture2D(tNoise,vP.xz*.21+vP.y*.13).g;if(vM<.5){vec4 t=t
 const geo = (P, U, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; };
 const grid = (n, m, f) => { const P = [], U = [], I = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const [p, u] = f(i / n, j / m); P.push(...p); U.push(...u); } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } return geo(P, U, I); };
 export function woods(scene, shadow, inst, merge) {
+  const c0 = CULL.length;
   const L = [], r = rng(99), n3 = (a, s) => Math.sin(a * 3 + s * .7) * .5 + Math.sin(a * 7 - s * 1.3) * .3 + Math.sin(a * 13 + s * 2.9) * .2;
   // ---- うろ: 外は樹皮、中は朽ちた木肌、口は年輪
   { const H = HOLLOW, c = s => { const d = H.d + s * H.L, x = cx(d) + H.u; return [x, height(x, -d) + H.y, -d]; }, N = 48, edge = (a, e) => (e ? 1 : -1) * (.5 + .45 * Math.sin(a * 2 + 1 + e * 2) + .3 * Math.sin(a * 5)) / H.L, sh = (R, k) => (s, t) => { const a = t * TAU, q = s < .01 ? edge(a, 0) : s > .99 ? edge(a, 1) : 0, S = s + q, p = c(S), ro = R + k * n3(a, S * H.L); return [[p[0] + Math.cos(a) * ro, p[1] + Math.sin(a) * ro, p[2]], [t * 7, S * H.L * .55]]; };
@@ -39,7 +42,7 @@ export function woods(scene, shadow, inst, merge) {
   // ---- 溝の上に渡った倒木(頭の上を通る)
   for (const [d, a, h] of [[1776, .35, 5.1], [1812, -.4, 5.5], [1846, .2, 4.9], [1868, -.15, 5.3]]) { const x = cx(d) + laneU(BR, d), z = -d, y = height(x, z) + h, l = 13, A = V(x - Math.cos(a) * l, y + 1.1, z - Math.sin(a) * l), B = V(x + Math.cos(a) * l, y - .5, z + Math.sin(a) * l); L.push([cone(A, B, .5, .34, 14), 0]); for (let k = 0; k < 7; k++) { const p = A.clone().lerp(B, .15 + r() * .7); L.push([cone(p, p.clone().add(V((r() - .5) * 1.6, .5 + r() * 1.5, (r() - .5) * 2)), .09, .02, 5), 0]); } }
   // ---- 巨木の幹: 枝は頭のずっと上から。根もとが広がり、道から森の奥まで見通せる
-  { const g = grid(14, 14, (h, t) => { const a = t * TAU, y = -.6 + h * 11, f = Math.exp(-Math.max(0, y) * 1.3), R = .36 + .05 * (1 - h) + f * (.20 + .26 * Math.pow(Math.abs(Math.cos(a * 2.5 + .6)), 3)) + .025 * n3(a, y); return [[Math.cos(a) * R, y, Math.sin(a) * R], [t * 4, y * .5]]; }), K = [[g, 0]];
+  { const g = grid(9, 12, (h, t) => { const a = t * TAU, y = -.6 + h * 11, f = Math.exp(-Math.max(0, y) * 1.3), R = .235 + .17 * (1 - h) + f * (.20 + .26 * Math.pow(Math.abs(Math.cos(a * 2.5 + .6)), 3)) + .025 * n3(a, y); return [[Math.cos(a) * R, y, Math.sin(a) * R], [t * 4, y * .5]]; }), K = [[g, 0]];
     for (let k = 0; k < 8; k++) { const y = 2.6 + k * .85, a = k * 2.4, l = .5 + r() * .9; K.push([cone(V(Math.cos(a) * .3, y, Math.sin(a) * .3), V(Math.cos(a) * l, y - .1 + r() * .3, Math.sin(a) * l), .05, .015, 5), 0]); }
     const A = new Float32Array(W.giants.flatMap(([x, d, s, up]) => [x, height(x, -d), -d, s])), U = new Float32Array(W.giants.map(g => g[3])); inst(scene, shadow, merge(K), { iPos: A, iUp: U }, U.length, 'float a0=iPos.x*3.7;p.xz=rot(a0)*p.xz;n.xz=rot(a0)*n.xz;p.y*=p.y>0.?(iUp+.8)/10.4:1.;p.xz*=iPos.w*.5;vC=p;', BARK); }
   inst(scene, shadow, merge(L), { iPos: new Float32Array(4) }, 1, 'vC=p;', BARK);
@@ -48,10 +51,18 @@ export function woods(scene, shadow, inst, merge) {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.instanceCount = A.length / 4;
     const m = new THREE.Mesh(g, mat(`attribute vec4 iPos;varying vec3 vP;varying vec2 vQ;varying float vS;void main(){vec3 D=normalize(vec3(uSunDir.x,.55,uSunDir.z));vec3 c=iPos.xyz+D*(position.y*24.-1.);vec3 s=normalize(cross(D,uCam-c));vP=c+s*position.x*iPos.w*3.4;vQ=vec2(position.x*2.,position.y);vS=iPos.w*7.;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
       `varying vec3 vP;varying vec2 vQ;varying float vS;void main(){if(vP.y<uClipY)discard;float L=distance(uCam,vP),e=1.-vQ.x*vQ.x;float n=texture2D(tNoise,vec2(vQ.x*.16+vS,vQ.y*.05+uTime*.006)).g;float a=e*e*smoothstep(.34,.72,n)*smoothstep(0.,.12,vQ.y)*smoothstep(1.,.45,vQ.y)*smoothstep(3.,14.,L)*smoothstep(150.,70.,L);a*=.35+.65*pow(sat(dot(normalize(vP-uCam),uSunDir)*.5+.5),3.);gl_FragColor=vec4(uSunCol*a*.11,0.);}`, { side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation })); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); shaft = m; }
-  deer(scene, shadow, inst, merge);
+  zipline(scene, shadow, inst, merge); deer(scene, shadow, inst, merge); parts = CULL.slice(c0); // 森から遠いときは描かない
 }
-let shaft = null, herd = null;
+let grip = null, parts = [], shaft = null, herd = null;
 const cone = (a, b, r0, r1, S = 8) => { const v = b.clone().sub(a), l = v.length(), g = new THREE.CylinderGeometry(r1, r0, l, S, 1), U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * Math.max(1, Math.round(r0 * 5)), U.getY(i) * l * .6); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), v.normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
+// ---- ジップライン: 門、索、持ち手
+function zipline(scene, shadow, inst, merge) {
+  const r = rails.find(q => q.t === 'zip'), L = [], at = (s, l, y) => V(r.x0 + r.tx * s - r.tz * l, y, r.z0 + r.tz * s + r.tx * l), C = s => r.y(s) + 2.15, post = (s, l, top) => { const p = at(s, l, 0), y = height(p.x, p.z); L.push([cone(V(p.x, y - .6, p.z), at(s, l * .9, top), .17, .13, 10), 0]); W.objs.push([p.x, y - 1, p.z, .2, top, '柱', 0]); };
+  for (const [s, w] of [[-1.2, 2.5], [r.L + 7, 2.2]]) { const top = C(Math.min(s, r.L)) + .5; for (const k of [-1, 1]) { post(s, k * w, top + .3); L.push([cone(at(s, k * w, top - 1.1), at(s, k * (w - 1), top), .08, .08, 7), 0]); } L.push([cone(at(s, -w - .5, top), at(s, w + .5, top), .15, .15, 10), 0], [new THREE.BoxGeometry(w * 2 + 1, .14, .36).rotateY(-r.yaw).translate(...at(s, 0, top + .2).toArray()), 3]); if (s < 0) for (const k of [-1, 1]) for (let i = 0; i < 2; i++) { const a = at(s + .22, k * (1.0 + i * .55), top - .05), b = a.clone(); b.y -= .55; L.push([new THREE.PlaneGeometry(.42, .55).rotateY(-r.yaw).translate(a.x, a.y - .3, a.z), 4]); } }
+  { let p = null; for (let i = 0; i <= 40; i++) { const s = -1.2 + (r.L + 8.2) * i / 40, q = at(s, 0, s > r.L ? C(r.L) + (s - r.L) * .05 : C(s)); if (p) L.push([cone(p, q, .022, .022, 5), 5]); p = q; } }
+  const F = BARK.replace('else{s.alb=vec3(.90', 'else if(vM>4.5){s.alb=vec3(.10,.105,.115);s.metal=.8;s.rough=.35;}else if(vM>3.5){s.alb=vec3(.95,.25,.03);s.rough=.6;s.sss=.5;s.sssCol=vec3(1.,.4,.1);}else{s.alb=vec3(.90'); inst(scene, shadow, merge(L), { iPos: new Float32Array(4) }, 1, 'vC=p;', F);
+  const H = [[cone(V(-.3, 1.88, 0), V(.3, 1.88, 0), .022, .022, 8), 4], [cone(V(-.2, 1.88, 0), V(0, 2.10, 0), .012, .012, 5), 5], [cone(V(.2, 1.88, 0), V(0, 2.10, 0), .012, .012, 5), 5], [new THREE.BoxGeometry(.06, .16, .26).translate(0, 2.13, 0), 5]], A = new Float32Array(4), m = inst(scene, shadow, merge(H), { iPos: A }, 1, 'p.xz=rot(-iPos.w)*p.xz;n.xz=rot(-iPos.w)*n.xz;vC=p;', F); m.geometry.attributes.iPos.setUsage(THREE.DynamicDrawUsage); grip = { r, A, a: m.geometry.attributes.iPos, s: 1.5 };
+}
 // ---- 鹿: 近づくと跳ねて森の奥へ逃げる
 function deer(scene, shadow, inst, merge) {
   const E = (x, y, z, a, b, c, m) => { const g = new THREE.SphereGeometry(1, 14, 10).scale(a, b, c).translate(x, y, z); return [g, m]; }, L = [E(.02, 1.02, 0, .55, .27, .21, 0), E(.38, 1.06, 0, .26, .29, .20, 0), E(-.40, 1.04, 0, .25, .26, .21, 0), [cone(V(.50, 1.10, 0), V(.82, 1.62, 0), .15, .085, 10), 0], E(.93, 1.70, 0, .17, .10, .085, 0), [cone(V(.98, 1.69, 0), V(1.17, 1.60, 0), .075, .045, 8), 0], E(1.17, 1.60, 0, .035, .035, .035, 2), E(-.66, 1.10, 0, .07, .11, .06, 1)];
@@ -66,7 +77,8 @@ function deer(scene, shadow, inst, merge) {
 export function resetWoods() { if (!herd) return; herd.L = herd.H.map(([d, u], i) => ({ x: cx(d) + u, z: -d, yaw: i * 2.1, v: 0, ph: i, go: 0, s: Math.sign(u) })); }
 /** 毎コマ。S: 滑走者 emit される 'deer' は、近くで鹿が逃げたとき */
 export function stepWoods(S, dt) {
-  const on = S.dist > D0 - 260 && S.dist < D1 + 60; if (shaft) shaft.visible = on; if (!herd) return; herd.m.visible = on; if (!on) return;
+  if (grip) { const g = grip, r = g.r, z = S.rail === r; if (z) g.s = S.rs; else if (S.dist < 1900) g.s = 1.5; const q = Math.min(g.s, r.L); g.A.set([r.x0 + r.tx * q - (z ? r.tz * S.rl : 0), r.y(q), r.z0 + r.tz * q + (z ? r.tx * S.rl : 0), r.yaw + (z ? S.spin : 0)]); g.a.needsUpdate = true; }
+  const on = S.dist > D0 - 260 && S.dist < D1 + 60; const far = S.dist > D0 - 420 && S.dist < D1 + 190; for (const m of parts) m.visible = far; if (shaft) shaft.visible = on; if (!herd) return; if (!on) return;
   herd.L.forEach((q, i) => { const a = q.x - S.p.x, b = q.z - S.p.z, r = Math.hypot(a, b); if (!q.go && r < 26 + S.speed * .5) { q.go = 1; if (S.ev && r < 40) S.emit('deer'); } if (q.go) { q.v = Math.min(10.5, q.v + 14 * dt); const w = Math.atan2(-.55, q.s), e = Math.atan2(Math.sin(w - q.yaw), Math.cos(w - q.yaw)); q.yaw += e * Math.min(1, dt * 5); q.x += Math.cos(q.yaw) * q.v * dt; q.z += Math.sin(q.yaw) * q.v * dt; q.ph += q.v * dt * 1.15; }
     herd.A.set([q.x, height(q.x, q.z), q.z, q.yaw], i * 4); herd.K.set([q.ph, Math.min(1, q.v / 7)], i * 2); });
   for (const k of ['iPos', 'iRun']) herd.m.geometry.attributes[k].needsUpdate = true;
