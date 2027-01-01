@@ -146,6 +146,13 @@ function poseOf(S, rd, c, dt) {
 
 // ---------- カメラ ----------
 const cv = new V3(), tv = new V3(); let camInit = 0;
+// マウスの左右で少しだけ見回す。まっすぐ滑っている間だけ効き、動かさないと中央へ戻る
+const LOOK = { max: .44, t: 0, x: 0, g: 0, idle: 9 };
+addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || state !== 'play' || !e.movementX) return; const k = e.movementX / Math.max(innerWidth, 600) * 1.5, out = k * LOOK.t > 0 ? 1 - Math.abs(LOOK.t) / LOOK.max : 1; LOOK.t = clamp(LOOK.t + k * out, -LOOK.max, LOOK.max); LOOK.idle = 0; });
+function lookAround(S, dt, rdt) {
+  const ok = state === 'play' && intro <= 0 && S.crash <= 0 && !S.fin && (S.on || S.rail); LOOK.g = damp(LOOK.g, ok ? clamp(1.5 - Math.abs(S.lean) * 3, 0, 1) : 0, 5, rdt);
+  LOOK.idle += rdt; if (LOOK.idle > .25 || !ok) LOOK.t = damp(LOOK.t, 0, 2.6, rdt); LOOK.x = state === 'play' ? damp(LOOK.x, LOOK.t * LOOK.g, 11, rdt) : 0; return LOOK.x;
+}
 function camera(dt, rdt) {
   const S = sim, sp = S.speed, P = S.crash > 0 && crash.on && crash.pos ? crash.pos : S.p, k = clamp(sp / 25, 0, 1.2); let fov = 58, roll = 0; const gy = (x, z) => { const h = height(x, z); return -z > 1530 && -z < 1870 ? Math.max(h, W.m.waterY) : h; };
   if (state === 'title' || state === 'result' || S.fin && finT > 1.2) {
@@ -158,7 +165,8 @@ function camera(dt, rdt) {
   }
   const fast = state === 'play' && intro <= 0 && camInit; if (!camInit || state !== 'play') { C.p.copy(cv); C.t.copy(tv); camInit = 1; } else { const kk = 1 - Math.exp(-(S.crash > 0 ? 4 : 19) * dt); C.p.addScaledVector(S.v, S.crash > 0 ? 0 : dt * .96); C.p.lerp(cv, kk); C.t.addScaledVector(S.v, S.crash > 0 ? 0 : dt * .96); C.t.lerp(tv, 1 - Math.exp(-13 * dt)); }
   const gg = gy(C.p.x, C.p.z) + (state === 'play' && S.crash <= 0 ? 1.2 : .4); if (C.p.y < gg) C.p.y = gg; if (caveM && -C.p.z > 1482 && -C.p.z < 1636) C.p.y = Math.min(C.p.y, Math.max(height(cx(-C.p.z), C.p.z), W.m.waterY) + 8);
-  shake = Math.max(0, shake - rdt * 2.4); C.kick = damp(C.kick, 0, 4.2, rdt); C.fov = damp(C.fov, fov, 5, rdt); C.roll = damp(C.roll, roll, 6, rdt); cam.position.copy(C.p); cam.up.set(0, 1, 0); cam.lookAt(C.t); cam.rotateZ(C.roll); if (motion && state === 'play') { const s = shake * shake * .055 + clamp((k - .55) * .0045, 0, .005) * (S.on ? 1 : .3), n = (a, b) => Math.sin(T * a) * .6 + Math.sin(T * b + 1.7) * .4; cam.rotateX(s * n(41, 67)); cam.rotateY(s * n(37, 59)); cam.rotateZ(s * n(31, 53)); }
+  shake = Math.max(0, shake - rdt * 2.4); C.kick = damp(C.kick, 0, 4.2, rdt); C.fov = damp(C.fov, fov, 5, rdt); C.roll = damp(C.roll, roll, 6, rdt); cam.position.copy(C.p); cam.up.set(0, 1, 0);
+  const lk = lookAround(S, dt, rdt); tv.copy(C.t); if (Math.abs(lk) > .0005) { const c = Math.cos(lk), s = Math.sin(lk); for (const q of [cam.position, tv]) { const x = q.x - P.x, z = q.z - P.z; q.x = P.x + x * c - z * s; q.z = P.z + x * s + z * c; } cam.position.y = Math.max(cam.position.y, gy(cam.position.x, cam.position.z) + 1.2); } cam.lookAt(tv); cam.rotateZ(C.roll); if (motion && state === 'play') { const s = shake * shake * .055 + clamp((k - .55) * .0045, 0, .005) * (S.on ? 1 : .3), n = (a, b) => Math.sin(T * a) * .6 + Math.sin(T * b + 1.7) * .4; cam.rotateX(s * n(41, 67)); cam.rotateY(s * n(37, 59)); cam.rotateZ(s * n(31, 53)); }
   const fw = eyeView(dt, rdt, sp, k); C.fv = fw;
   cam.fov = clamp(lerp(C.fov, 71 + k * 6 + (S.boost > 0 ? 5 : 0), fw) + (motion ? C.kick * (1 - fw * .4) : 0), 30, 100) * (cam.aspect < .8 ? 1.12 : 1); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
 }
@@ -173,7 +181,7 @@ function eyeView(dt, rdt, sp, k) {
   if (!E.on) { E.on = 1; E.yaw = va; E.sl = sl; E.y = E.x = 0; }
   E.yaw += wr(va + (S.on ? S.lean * .16 : 0) - E.yaw) * (1 - Math.exp(-9 * dt)); E.sl = damp(E.sl, sl * (air ? .8 : 1), air ? 3 : 7, dt);
   if (air && motion) { const V = gaze(S.spin), T2 = 2 * Math.PI, F = Math.round(Math.abs(S.sg ?? S.spin + S.sv * tt) / Math.PI); const y0 = E.y; E.y = tt < .4 && S.air > .3 || S.sg !== null && Math.abs(S.sg) > .5 && Math.abs(S.spin - S.sg) < .7 ? damp(E.y, Math.sign(S.spin) * T2 * Math.max(Math.floor(F / 2), Math.round(Math.abs(V) / T2)), 7, dt) : damp(E.y, V, 16, dt); E.y = y0 + clamp(E.y - y0, -8.5 * dt, 8.5 * dt); E.x = damp(E.x + S.fv * dt, S.flip, 14, dt); } else { E.y = damp(wr(E.y), 0, 7, dt); E.x = damp(wr(E.x), 0, 8, dt); }
-  const f = new V3(Math.sin(E.yaw), E.sl - (mode === 'ski' ? .30 : .235), -Math.cos(E.yaw)).normalize(); em_.lookAt(O0, f, AY); eq_.setFromRotationMatrix(em_); if (E.x) eq_.multiply(et.setFromAxisAngle(AX, E.x)); if (E.y) eq_.multiply(et.setFromAxisAngle(AY, -E.y)); eq_.multiply(et.setFromAxisAngle(AZ, -S.lean * (motion ? .26 : .08) * clamp(sp / 14, 0, 1)));
+  const ey = E.yaw + LOOK.x, f = new V3(Math.sin(ey), E.sl - (mode === 'ski' ? .30 : .235), -Math.cos(ey)).normalize(); em_.lookAt(O0, f, AY); eq_.setFromRotationMatrix(em_); if (E.x) eq_.multiply(et.setFromAxisAngle(AX, E.x)); if (E.y) eq_.multiply(et.setFromAxisAngle(AY, -E.y)); eq_.multiply(et.setFromAxisAngle(AZ, -S.lean * (motion ? .26 : .08) * clamp(sp / 14, 0, 1)));
   const p = rider.eye(new V3()).sub(S.p); if (!motion && air) { p.set(0, 1.55, 0); } if (E.on === 1) { E.o.copy(p); E.on = 2; } E.o.lerp(p, 1 - Math.exp(-(air ? 40 : 22) * dt)); { const bk = ss(.3, 1, .5 - .5 * Math.cos(S.body() - E.y)); E.bk = damp(E.bk || 0, bk, 12, dt); } /* 体が後ろを向いているときは、肩越しに身を乗り出して見る */ p.copy(E.o).add(S.p).addScaledVector(f.set(0, 0, -1).applyQuaternion(eq_), lerp(mode === 'ski' ? -.13 : -.06, .34, E.bk)); p.y += .05 * E.bk; p.y = Math.max(p.y, height(p.x, p.z) + .35);
   if (motion) { const s = shake * shake * .03 + clamp((k - .45) * .0035, 0, .003) * (S.on ? 1 : .2); eq_.multiply(et.setFromAxisAngle(AX, s * Math.sin(T * 43))).multiply(et.setFromAxisAngle(AZ, s * Math.sin(T * 31 + 1))); }
   cam.position.lerp(p, w); cam.quaternion.slerp(eq_, w); return w;
