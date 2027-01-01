@@ -35,12 +35,12 @@ void main(){vec4 n=texture2D(tNoise,vQ*.23),n2=texture2D(tNoise,vQ*.9);vec2 p=vU
     m.extensions = { derivatives: true }; const e = new THREE.Mesh(g, m); e.frustumCulled = false; e.renderOrder = 2; scene.add(e); this.m = e;
   }
   mark(i, v) { this.hit.value[i] = v; this.kA.setY(i, v); this.kA.needsUpdate = true; }
-  reset() { this.L.forEach((c, i) => { c.hit = 0; this.mark(i, 0); }); this.n = 0; }
+  reset() { this.L.forEach((c, i) => { c.hit = 0; this.mark(i, 0); }); this.n = this.ok = this.just = 0; }
   /** 操作している人だけ。S.sq は直前のスワイプ { k, t } */
   step(S) {
     if (S.ai) return; const d = -S.p.z, q = S.sq; for (let i = 0; i < this.L.length; i++) { const c = this.L[i]; if (c.hit) continue; const a = d - c.d; if (a < -RE || a > RE + 8) continue; const x = S.p.x - c.x, v = a * c.c + x * c.s, u = x * c.c - a * c.s;
       if (v > RE) { c.hit = 2; this.n = 0; continue; } if (v < -RE || Math.abs(u) > W2 + .9 || !q || q.k !== c.k) continue;
-      c.hit = 1; this.mark(i, 1); S.sq = null; this.n++; const just = Math.abs(v) < 2.5; S.addScore((just ? 400 : 200) + 50 * Math.min(this.n - 1, 6), just ? 'ジャスト！' : 'スワイプゲート', just ? 1 : 0); S.addFlow(just ? .16 : .09); S.bumpCombo(); S.boost = Math.max(S.boost, just ? .7 : .35); S.emit('cue', { just, n: this.n }); if (this.n === 5) S.emit('goal', { k: 'cue' }); }
+      c.hit = 1; this.mark(i, 1); S.sq = null; this.n++; const just = Math.abs(v) < 2.5; this.ok++; if (just) this.just++; S.addScore((just ? 400 : 200) + 50 * Math.min(this.n - 1, 6), just ? 'ジャスト！' : 'スワイプゲート', just ? 1 : 0); S.addFlow(just ? .16 : .09); S.bumpCombo(); S.boost = Math.max(S.boost, just ? .7 : .35); S.emit('cue', { just, n: this.n }); if (this.n === 5) S.emit('goal', { k: 'cue' }); }
     if (q && S.time - q.t > .06) S.sq = null;
   }
 }

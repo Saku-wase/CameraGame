@@ -70,7 +70,7 @@ export class Resort {
       for (const k of [-1, 1]) { const p = at(bridge ? -1 : 0, k * (w + .5), 0); p[1] = height(p[0], p[2]); L.push([cyl(v3(p), V(p[0], p[1] + 1.5, p[2]), .035, .035, 6), 11]); }
       this.mesh(L, 0, 0, 0, [D.d, D.d + D.L]); }
     // 沢: 底の暗い水と、ふちの氷
-    { const [a, b] = BROOK, f = (d, l) => { const g = (brookX(d + .5) - brookX(d - .5)), k = .72 * Math.min(1, (d - a) / 6 + .1, (b - d) / 6 + .1), n = Math.hypot(1, g), x = brookX(d) + l * k / n, e = d - l * k * g / n; return [x, height(x, -e) + (Math.abs(l) > 1.5 ? -.05 : .05), -e]; }; this.mesh([[sheet(f, range(a, b, 150), [-1.9, -1.1, 0, 1.1, 1.9]), 15]], 0, 0, 0, [a, b]); }
+    { const [a, b] = BROOK, f = (d, l) => { const g = (brookX(d + .5) - brookX(d - .5)), k = .72 * Math.min(1, (d - a) / 6 + .1, (b - d) / 6 + .1), n = Math.hypot(1, g), x = brookX(d) + l * k / n, e = d - l * k * g / n; return [x, height(x, -e) + (Math.abs(l) > 1.5 ? -.16 : .05), -e]; }; this.mesh([[sheet(f, range(a, b, 150), [-1.9, -1.1, 0, 1.1, 1.9]), 15]], 0, 0, 0, [a, b]); }
     for (const c of CREEKS) { const L = [], X = cx(c[0]), w = width(c[0]) * .74, f = (x, l) => { const d = creekD(c, x) + l; return [x, height(x, -creekD(c, x)) + .28, -d]; }; L.push([sheet(f, range(X - w, X + w, 48), [-1.9, -1.1, 0, 1.1, 1.9]), 15]); this.mesh(L, 0, 0, 0, [c[0], c[0]]); }
   }
   // ---------- 頭上の歩道橋 ----------
